@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nisha Homes {% if setup %}Setup{% else %}Login{% endif %}</title>
+<style>body{font-family:system-ui,sans-serif;background:#FAF9F6;margin:0;display:grid;place-items:center;min-height:100vh}
+.card{background:#1e2235;color:#fff;padding:28px;border-radius:14px;width:min(92vw,360px)}
+h1{font-family:Georgia,serif;margin:0 0 8px}label{display:block;margin:14px 0 6px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:0}
+button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:8px;background:#EF8354;color:#fff;font-weight:700}
+.err{background:#7a2d1d;padding:10px;border-radius:8px}.note{opacity:.85;font-size:14px}</style></head>
+<body><form class="card" method="post">
+<h1>Nisha Homes</h1>
+<p class="note">{% if setup %}Pehli baar setup hai. Apna admin naam aur password banao. Ye password sirf aapko pata hoga.{% else %}Login karo.{% endif %}</p>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<label>Naam</label><input name="username" required autocomplete="username">
+<label>Password</label><input name="password" type="password" required minlength="8" autocomplete="current-password">
+<button>{% if setup %}Admin banao{% else %}Login{% endif %}</button>
+</form></body></html>

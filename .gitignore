@@ -1,0 +1,8 @@
+# Database project folder mein kabhi nahi - bahar /data mein rehti hai.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.flask_secret_key
+__pycache__/
+local_config.py

@@ -1,0 +1,17 @@
+# Nisha Homes Backend Pack v2 - Docker Compose
+# Chalana:   docker compose up -d --build
+# Update:    git pull && docker compose up -d --build
+# Data project folder ke BAHAR ../nisha-homes-data mein rahega,
+# isliye git pull / rebuild par database delete nahi hogi.
+services:
+  nisha-homes-backend:
+    build: .
+    container_name: nisha-homes-backend
+    restart: unless-stopped
+    ports:
+      - "7899:7899"
+    environment:
+      NISHA_DATA_DIR: /data
+      PORT: "7899"
+    volumes:
+      - ../nisha-homes-data:/data

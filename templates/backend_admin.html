@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Nisha Homes Admin</title>
+<style>body{font-family:system-ui,sans-serif;background:#FAF9F6;margin:0;color:#2D3142}
+header{background:#1e2235;color:#fff;padding:18px 22px;display:flex;justify-content:space-between}
+h1{font-family:Georgia,serif;margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;padding:20px}
+.card{background:#fff;border-radius:14px;padding:18px}.num{font-size:34px;font-family:Georgia,serif}
+a.btn{display:inline-block;margin:0 0 12px 20px;background:#EF8354;color:#fff;padding:11px 16px;border-radius:8px;text-decoration:none;font-weight:700}
+header a{color:#fff}</style></head><body>
+<header><h1>Nisha Homes Admin</h1><span>{{ user }} · <a href="/backend-logout">Logout</a></span></header>
+<div class="grid">
+<div class="card"><div class="num">{{ counts.leads }}</div>Leads</div>
+<div class="card"><div class="num">{{ counts.unassigned }}</div>Unassigned</div>
+<div class="card"><div class="num">{{ counts.inventory }}</div>Inventory</div>
+<div class="card"><div class="num">{{ counts.bots_on }}</div>Bots ON</div></div>
+<a class="btn" href="/control-panel">Control Panel</a>
+<a class="btn" href="/dialer-test">Dialer Test</a>
+<a class="btn" href="/api/backend/health">Health Check</a>
+<a class="btn" href="/control-panel">All Leads</a>
+<a class="btn" href="/control-panel">Inventory</a>
+<a class="btn" href="/control-panel">Bots · 21</a>
+<a class="btn" href="/control-panel">Social Media Studio</a>
+</body></html>

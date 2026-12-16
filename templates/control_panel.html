@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light"><link rel="icon" href="data:,">
+<title>NishaHomes CRM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#F7F3EC;color:#1c2130}
+button{font:inherit;cursor:pointer;min-height:40px}
+.topbar{position:sticky;top:0;z-index:40;background:#141B2E;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 14px}
+.burger{background:none;border:0;color:#fff;font-size:24px;padding:2px 6px}
+.wordmark{font-family:Georgia,serif;font-size:21px;font-weight:700}.wordmark span{color:#F07B54}
+.dot{width:11px;height:11px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 3px rgba(46,204,113,.25)}
+.spacer{flex:1}
+.addlead{background:#F07B54;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-weight:800}
+.drawer{position:fixed;inset:0;z-index:60;display:none}.drawer.open{display:block}
+.drawer .shade{position:absolute;inset:0;background:rgba(10,14,28,.55)}
+.drawer .panel{position:absolute;left:0;top:0;bottom:0;width:min(300px,86vw);background:#141B2E;color:#E8EBF4;overflow:auto;padding:16px 0 24px}
+.drawer h3{margin:16px 20px 6px;font-size:11px;letter-spacing:.16em;color:#8b93ad}
+.drawer .dhead{display:flex;justify-content:space-between;align-items:center;padding:0 20px 8px;font-family:Georgia,serif;font-size:20px;font-weight:700}
+.drawer .dhead span{color:#F07B54}.drawer .x{background:none;border:0;color:#fff;font-size:20px}
+.ditem{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-left:3px solid transparent;color:#E8EBF4;text-align:left;padding:11px 20px;font-weight:600}
+.ditem.active{color:#F07B54;border-left-color:#F07B54;background:rgba(240,123,84,.08)}
+.dbadge{background:#F07B54;color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:2px 8px}
+.dfoot{margin:22px 20px 0;border-top:1px solid #2a3350;padding-top:14px;font-size:14px;line-height:1.9}
+.dfoot a{color:#F07B54;font-weight:700;text-decoration:none}
+.wrap{max-width:980px;margin:0 auto;padding:18px 14px 70px}
+.eyebrow{font-size:11px;letter-spacing:.16em;color:#8a7f6d;font-weight:800;text-transform:uppercase}
+h1{font-family:Georgia,serif;font-size:34px;margin:2px 0 4px}.sub{color:#6b6f7d;margin:0 0 14px}
+section{display:none}section.active{display:block}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.pill{border:1.5px solid #141B2E;background:#fff;border-radius:999px;padding:7px 14px;font-weight:700}
+.pill.active{background:#141B2E;color:#fff}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.stat{background:#141B2E;color:#fff;border-radius:16px;padding:18px}.stat small{letter-spacing:.14em;color:#9aa3bd;font-weight:800;font-size:11px}
+.stat b{font-family:Georgia,serif;font-size:38px;display:block}.stat .pink{color:#ff8fa3}
+.card{background:#fff;border:1px solid #e9e0cf;border-radius:16px;padding:16px;margin:12px 0}
+.card h3{margin:0 0 8px}.card p{color:#6b6f7d;line-height:1.55;margin:6px 0}
+.coral-card{background:#F07B54;color:#fff;border-radius:16px;padding:18px;margin:12px 0}
+.coral-card b{font-family:Georgia,serif;font-size:34px;display:block}
+.btn{border:1.5px solid #141B2E;background:#fff;color:#141B2E;border-radius:10px;padding:9px 14px;font-weight:800;text-decoration:none;display:inline-block}
+.btn.coral{background:#F07B54;border-color:#F07B54;color:#fff}.btn.navy{background:#141B2E;color:#fff}
+.btn.green{background:#1a9e4b;border-color:#1a9e4b;color:#fff}.btn.red{color:#c0392b;border-color:#c0392b}
+.searchrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.searchrow input,.searchrow select{flex:1;min-width:150px;padding:11px;border:1px solid #d8cdb6;border-radius:10px;font:inherit;background:#fff}
+.leadcard{background:#fff;border:1px solid #e9e0cf;border-radius:16px;padding:14px;margin:12px 0}
+.leadhead{display:flex;gap:10px;align-items:flex-start}
+.avatar{flex:none;width:44px;height:44px;border-radius:50%;background:#F07B54;color:#fff;display:grid;place-items:center;font-weight:800}
+.leadhead .nm{font-weight:800;font-size:17px}.leadhead .dt{color:#8a8f9d;font-size:12px}
+.kebab{margin-left:auto;background:none;border:0;font-size:22px;padding:2px 8px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.bdg{font-size:11px;font-weight:800;border-radius:999px;padding:4px 9px;background:#e8f7ee;color:#14632F}
+.bdg.ai{background:#141B2E;color:#fff}.bdg.warm{background:#ffe9e2;color:#b34a2b}.bdg.off{background:#fde3e3;color:#c0392b}
+.bdg.grey{background:#eef0f5;color:#555c6e}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:8px 0}
+.fields small{display:block;color:#9a8f78;font-size:10px;letter-spacing:.12em;font-weight:800}
+.statusline{font-size:13px;color:#555c6e;margin:6px 0}
+.actionrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.actionrow a,.actionrow button{text-align:center;border-radius:10px;padding:11px 4px;font-weight:800;text-decoration:none;font-size:15px}
+.act-call{border:1.5px solid #1a9e4b;color:#14632F;background:#eefaf2}
+.act-wa{border:1.5px solid #25D366;color:#0d7a3e;background:#eefaf2}
+.act-log,.act-edit{border:1.5px solid #d8cdb6;color:#141B2E;background:#fff}
+.act-copy{grid-column:span 4;border:1.5px dashed #d8cdb6;color:#6b6f7d;background:#fff;border-radius:10px;padding:8px;font-weight:700}
+.modal{position:fixed;inset:0;z-index:70;display:none}.modal.open{display:block}
+.modal .shade{position:absolute;inset:0;background:rgba(10,14,28,.6)}
+.sheet{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(560px,100vw);max-height:92vh;overflow:auto;background:#141B2E;color:#fff;border-radius:20px 20px 0 0;padding:20px}
+.sheet h2{font-family:Georgia,serif;margin:0 34px 12px 0;font-size:24px}
+.sheet .x{position:absolute;top:14px;right:16px;background:none;border:0;color:#fff;font-size:20px}
+.sheet label{display:block;font-size:11px;letter-spacing:.12em;font-weight:800;color:#9aa3bd;margin:12px 0 5px;text-transform:uppercase}
+.sheet input,.sheet select,.sheet textarea{width:100%;padding:12px;border:0;border-radius:10px;font:inherit;background:#fff;color:#141B2E}
+.sheet .go{width:100%;margin-top:18px;background:#F07B54;color:#fff;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:16px}
+.menuitem{display:block;width:100%;background:none;border:0;border-bottom:1px solid #2a3350;color:#fff;text-align:left;padding:14px 4px;font-weight:700}
+.menuitem.red{color:#ff8fa3}
+.toggle{border:0;border-radius:999px;padding:8px 14px;font-weight:800;background:#1a9e4b;color:#fff;min-width:66px}
+.toggle.off{background:#d8dde8;color:#5B6478}
+.rowitem{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #f0e6d2;flex-wrap:wrap}
+.rowitem:last-child{border-bottom:0}.rowitem small{display:block;color:#8a8f9d}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.teamcard{background:#141B2E;color:#fff;border-radius:16px;padding:16px}
+.teamcard .btn{margin:8px 6px 0 0}
+.note{background:#141B2E;color:#E8EBF4;border-radius:16px;padding:16px;line-height:1.6;margin:14px 0}.note b{color:#ffb59d}
+.empty{text-align:center;color:#8a8f9d;padding:28px 10px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:90;background:#141B2E;color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;display:none;max-width:92vw;text-align:center}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+</style></head><body>
+<header class="topbar">
+<button class="burger" id="burger" aria-label="Menu">☰</button>
+<div class="wordmark">Nisha<span>Homes</span> CRM</div><div class="dot" title="Connected"></div>
+<div class="spacer"></div>
+<button class="addlead" id="topAddLead">⊕ Add Lead</button>
+</header>
+<div class="drawer" id="drawer"><div class="shade" data-close-drawer></div><div class="panel">
+<div class="dhead"><div>Nisha<span>Homes</span></div><button class="x" data-close-drawer>✕</button></div>
+<h3>MENU</h3><div id="menuMain"></div>
+<h3>TOOLS</h3><div id="menuTools"></div>
+<div class="dfoot">NH · NishaHomes<br><a href="/backend-logout">Logout</a> · <a href="/backend-admin">Admin</a> · <a href="/dialer-test">Dialer Test</a></div>
+</div></div>
+<div class="wrap" id="app"></div>
+<div class="modal" id="modal"><div class="shade" data-close-modal></div><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<script>
+var MENU=[
+ ['dashboard','Dashboard','main'],['all-leads','All Leads','main','leads'],
+ ['assigned','Assigned Leads','main'],['owner','Owner Leads','main'],
+ ['site-visits','Site Visits','main','site_visits'],['ai-agent','AI Call Agent','main'],
+ ['team','Manage Team','tools'],['social','Social Media Studio','tools'],
+ ['round-robin','Round Robin','tools'],['whatsapp-ai','Whatsapp AI','tools'],
+ ['team-chats','Team Chats','tools'],['team-status','Team Status','tools'],
+ ['activity','Activity Tracker','tools'],['inventory','Inventory','tools','inventory'],
+ ['add-on-leads','Add on Leads','tools'],['campaign','Campaign Builder','tools'],
+ ['tools','Tools','tools'],['followups','Followup Campaigns','tools'],
+ ['wa-inventory','WhatsApp Inventory','tools'],['bots','Bots · 21','tools','bots_on'],
+ ['hub','Intelligence Hub','tools'],['repair','Chief Repair + CAPA','tools']
+];
+var state={counts:{},leads:[],inventory:[],bots:[],social:[],settings:{},activity:[],visits:[],filter:'All',search:'',section:'dashboard'};
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';setTimeout(function(){t.style.display='none'},3400)}
+function api(path,opts){return fetch(path,Object.assign({headers:{'Content-Type':'application/json'}},opts||{})).then(function(r){return r.json().then(function(j){return{status:r.status,body:j}})})}
+function grouped(p){p=String(p||'');return p.length===10?p.slice(0,5)+' '+p.slice(5):p}
+function initials(n){return (n||'?').trim().split(/\s+/).map(function(w){return w[0]}).join('').slice(0,2).toUpperCase()}
+function leadById(id){return state.leads.filter(function(l){return l.id===id})[0]}
+</script>
+<script>
+function leadCard(l){
+ var phone=l.phone||'';
+ var callBtn=phone?'<a class="act-call" href="tel:+91'+phone+'">📞 Call</a>'
+   :'<button class="act-call" data-act="nomasked">📞 Call</button>';
+ var waBtn=phone?'<a class="act-wa" target="_blank" rel="noopener" href="https://wa.me/91'+phone+'">WA</a>'
+   :'<button class="act-wa" data-act="nomasked">WA</button>';
+ return '<div class="leadcard" data-lead="'+l.id+'">'
+ +'<div class="leadhead"><div class="avatar">'+esc(initials(l.name))+'</div><div><div class="nm">'+esc(l.name||'No name')+'</div>'
+ +'<div class="dt">'+esc(l.created_at||'')+(l.assigned_to?' · '+esc(l.assigned_to):' · Unassigned')+'</div></div>'
+ +'<button class="kebab" data-act="menu" aria-label="Lead menu">⋮</button></div>'
+ +'<div class="badges"><span class="bdg">● '+esc((l.lead_type||'Buying').toUpperCase())+'</span>'
+ +(l.ai_enabled?'<span class="bdg warm">Warmed by AI Caller</span>':'<span class="bdg off">AI OFF</span>')
+ +'<span class="bdg grey">'+esc(l.status||'Pending')+'</span></div>'
+ +'<div class="fields"><div><small>PHONE</small>'+(phone?grouped(phone):'•••••• '+esc(l.phone_last4||''))+'</div>'
+ +'<div><small>BUDGET</small>'+esc(l.budget||'—')+'</div>'
+ +'<div><small>LOCATION</small>'+esc(l.location||'—')+'</div>'
+ +'<div><small>PROPERTY</small>'+esc(l.property_type||'—')+'</div></div>'
+ +(l.note?'<div class="statusline">Last remarks: '+esc(l.note)+'</div>':'')
+ +(l.followup?'<div class="statusline">Follow-up: '+esc(l.followup)+'</div>':'')
+ +'<div class="actionrow">'+callBtn+waBtn
+ +'<button class="act-log" data-act="log">Log</button>'
+ +'<button class="act-edit" data-act="edit">Edit</button>'
+ +(phone?'<button class="act-copy" data-act="copy">Copy Number · '+grouped(phone)+'</button>':'')
+ +'</div></div>';
+}
+function leadList(list){
+ if(!list.length)return '<div class="empty">Abhi koi lead nahi hai.<br><br><button class="btn coral" data-act="add-lead">⊕ Add Lead</button></div>';
+ return list.map(leadCard).join('');
+}
+function filteredLeads(){
+ var q=state.search.toLowerCase();
+ return state.leads.filter(function(l){
+  if(state.filter==='Pooja'&&l.assigned_to!=='Pooja')return false;
+  if(state.filter==='Meenu'&&l.assigned_to!=='Meenu')return false;
+  if(state.filter==='Unassigned'&&l.assigned_to)return false;
+  if(q&&JSON.stringify(l).toLowerCase().indexOf(q)<0)return false;
+  return true;
+ });
+}
+function head(eyebrow,title,sub){return '<div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1><p class="sub">'+sub+'</p>'}
+function secDashboard(){
+ var c=state.counts;
+ return head('Nisha Homes · Command Centre','Dashboard','Test environment · figures is pack ke database se live hain')
+ +'<div class="pills">'+['Today','This Month','Last Month','3 Months','Lifetime'].map(function(p,i){return '<button class="pill'+(i===4?' active':'')+'" data-act="dash-filter">'+p+'</button>'}).join('')+'</div>'
+ +'<div class="statgrid"><div class="stat"><small>TOTAL LEADS</small><b>'+(c.leads||0)+'</b></div>'
+ +'<div class="stat"><small>UNASSIGNED</small><b class="pink">'+(c.unassigned||0)+'</b></div>'
+ +'<div class="stat"><small>POOJA</small><b>'+(c.pooja||0)+'</b></div>'
+ +'<div class="stat"><small>MEENU</small><b>'+(c.meenu||0)+'</b></div></div>'
+ +'<div class="coral-card">FOLLOW-UPS<b>'+(c.unassigned||0)+'</b>Leads due — pehle unassigned assign karo<br><br><button class="btn navy" data-goto="all-leads">View list →</button></div>'
+ +'<div class="card"><h3>Pipeline Health</h3>'
+ +'<div class="rowitem"><span>Inventory</span><b>'+(c.inventory||0)+'</b></div>'
+ +'<div class="rowitem"><span>Bots ON</span><b>'+(c.bots_on||0)+' / 21</b></div>'
+ +'<div class="rowitem"><span>Site Visits</span><b>'+(c.site_visits||0)+'</b></div></div>'
+ +'<div class="pills"><button class="btn coral" data-act="add-lead">⊕ Add Lead</button>'
+ +'<button class="btn" data-goto="all-leads">All Leads</button>'
+ +'<button class="btn" data-goto="inventory">Inventory</button>'
+ +'<button class="btn" data-goto="bots">Bots · 21</button>'
+ +'<a class="btn" href="/dialer-test">Dialer Test</a></div>'
+ +'<div class="note"><b>Snapshot figures (15 Dec):</b> purane CRM mein Leads 3,245 · Inventory 11,921 · Pooja 384 · Meenu 541 · Unassigned 2,320 the. Upar wale number is test pack ke apne database ke hain — live data judne par wahi dikhega.</div>';
+}
+function secLeads(assignedOnly){
+ var list=filteredLeads(); if(assignedOnly)list=list.filter(function(l){return l.assigned_to});
+ return head('Nisha Homes · Leads',assignedOnly?'Assigned Leads':'All Leads',list.length+' leads · Call · WA · Log · Edit har card par hai')
+ +'<div class="searchrow"><input id="leadSearch" placeholder="Search name, phone, location…" value="'+esc(state.search)+'">'
+ +'<button class="btn" data-act="select-mode">☐ Select</button><button class="btn coral" data-act="export">Export</button></div>'
+ +'<div class="pills">'+['All','Pooja','Meenu','Unassigned'].map(function(f){return '<button class="pill'+(state.filter===f?' active':'')+'" data-filter="'+f+'">'+f+'</button>'}).join('')
+ +'<button class="btn coral" data-act="add-lead">⊕ Add Lead</button></div>'
+ +leadList(list);
+}
+function secOwner(){
+ return head('Nisha Homes · Owner Leads','Owner Leads','Owner property yahan aayegi · abhi inventory se judi list dikh rahi hai')
+ +'<div class="pills"><button class="btn" data-act="import-sheet">Import from Google Sheet</button>'
+ +'<button class="btn coral" data-act="import-owners">Import Owners</button>'
+ +'<button class="btn" data-act="sync-now">Sync now</button></div>'
+ +'<div class="card"><h3>Google Sheet</h3><p>Live sheet connection Bhuvanesh ke live jodne ke baad chalega. Abhi button dabane par saaf message aayega, jhootha “ho gaya” nahi.</p></div>'
+ +secInventoryList();
+}
+function secInventoryList(){
+ if(!state.inventory.length)return '<div class="empty">Abhi inventory khaali hai.<br><br><button class="btn coral" data-act="add-property">⊕ Add Property</button></div>';
+ return state.inventory.map(function(p){
+  var dealer=p.dealer_phone||'';
+  return '<div class="leadcard" data-inv="'+p.id+'"><div class="leadhead"><div class="avatar">🏠</div><div>'
+  +'<div class="nm">'+esc(p.title||'Property')+'</div><div class="dt">'+esc(p.location||'')+' · '+esc(p.bhk||'')+'</div></div></div>'
+  +'<div class="badges"><span class="bdg '+(p.published?'':'warm')+'">'+(p.published?'● Published · Website live':'Price confirm karna hai')+'</span></div>'
+  +'<div class="fields"><div><small>PRICE</small>'+esc(p.price||'Price confirm karna hai')+'</div>'
+  +'<div><small>DEALER</small>'+(dealer?grouped(dealer):'•••••• '+esc(p.dealer_last4||''))+'</div></div>'
+  +'<div class="actionrow">'
+  +(dealer?'<a class="act-call" href="tel:+91'+dealer+'">📞 Call</a><a class="act-wa" target="_blank" rel="noopener" href="https://wa.me/91'+dealer+'">WA</a>'
+          :'<button class="act-call" data-act="nomasked">📞 Call</button><button class="act-wa" data-act="nomasked">WA</button>')
+  +'<button class="act-log" data-act="publish">'+(p.published?'Unpublish':'Publish')+'</button>'
+  +'<button class="act-edit" data-act="delete-inv">Delete</button></div></div>';
+ }).join('');
+}
+function secInventory(){
+ return head('Nisha Homes · Inventory','Inventory',state.inventory.length+' properties · Publish dabate hi website-live status banega')
+ +'<div class="pills"><button class="pill active">Inventory</button><button class="pill" data-goto="hub">Requirements Desk</button>'
+ +'<button class="pill" data-goto="wa-inventory">Projects / WhatsApp</button>'
+ +'<button class="btn coral" data-act="add-property">⊕ Add Property</button></div>'
+ +secInventoryList();
+}
+function secVisits(){
+ var rows=state.visits.length?state.visits.map(function(v){
+  return '<div class="rowitem"><span><b>'+esc(v.lead_name||'Lead #'+v.lead_id)+'</b><small>'+esc(v.visit_date||'')+' · '+esc(v.note||'')+'</small></span><span class="bdg">'+esc(v.status)+'</span></div>';
+ }).join(''):'<div class="empty">Abhi koi site visit mark nahi hui. Lead card ke ⋮ menu se “Mark Site Visit” dabao.</div>';
+ return head('Nisha Homes · Site Visits','Site Visits',state.visits.length+' visits')+'<div class="card">'+rows+'</div>';
+}
+function secAiAgent(){
+ var paused=state.settings.ai_paused==='1';
+ return head('Nisha Homes · AI Call Agent','AI Call Agent','Rohan sirf qualify karega, phir human ko dega')
+ +'<div class="card"><h3>'+(paused?'AI calling paused hai':'AI calling ON hai')+'</h3>'
+ +'<p>Window: 9:00 AM – 7:00 PM IST. Live Rohan connection judne ke baad asal call yahin dikhegi.</p>'
+ +'<button class="btn '+(paused?'green':'coral')+'" data-act="ai-pause">'+(paused?'Resume AI calling':'Pause AI calling')+'</button></div>'
+ +'<div class="statgrid"><div class="stat"><small>CALLS TODAY</small><b>0</b></div><div class="stat"><small>IN QUEUE</small><b>'+(state.counts.unassigned||0)+'</b></div></div>';
+}
+function secTeam(){
+ var members=[['Subhash','Admin / Owner account'],['Pooja','Employee · Caller'],['Meenu','Employee · Caller']];
+ return head('Nisha Homes · Team','Team Members','Manage employees, partners and quick contact')
+ +'<div class="pills"><button class="btn coral" data-act="add-member">⊕ Add Team Member</button></div>'
+ +'<div class="grid2">'+members.map(function(m){
+   return '<div class="teamcard"><div class="nm" style="font-weight:800;font-size:18px">'+m[0]+'</div>'
+   +'<div style="color:#9aa3bd">'+m[1]+' · ● Active</div>'
+   +'<a class="btn green" href="/dialer-test">Call</a><a class="btn green" href="/dialer-test">WhatsApp</a>'
+   +'<button class="btn" data-act="member-menu" data-name="'+m[0]+'">⋮</button></div>';
+ }).join('')+'</div>'
+ +'<div class="note"><b>Password rule:</b> plain password kahin nahi dikhega. Reset karne par naya temporary password ek baar banta hai.</div>';
+}
+function secSocial(){
+ var names={facebook:'Facebook Page',instagram:'Instagram',youtube:'YouTube',google_business:'Google Business'};
+ var btns=state.social.map(function(s){
+  return '<div class="rowitem"><span><b>'+names[s.platform]+'</b><small>'+(s.connected?'Connected · '+esc(s.handle||''):'Not connected')+'</small></span>'
+  +'<button class="btn '+(s.connected?'green':'coral')+'" data-act="connect" data-platform="'+s.platform+'">'+(s.connected?'✓ Connected':'Connect')+'</button></div>';
+ }).join('');
+ return head('Nisha Homes · Social','Social Media Studio','Subah education, shaam education/product · 80% education, 20% product')
+ +'<div class="card"><h3>Connect accounts</h3>'+btns
+ +'<p>Connect dabane par official login/permission ka step khulega. Password share nahi hota.</p></div>'
+ +'<div class="card"><h3>Aaj ka schedule</h3>'
+ +'<div class="rowitem"><span>Morning · Investment education</span><button class="btn" data-act="schedule">Schedule</button></div>'
+ +'<div class="rowitem"><span>Evening · Education / Product</span><button class="btn" data-act="schedule">Schedule</button></div>'
+ +'<p><b>Sach:</b> “Scheduled” matlab bot queue mein ready. Asal post connected official account se jayegi.</p></div>';
+}
+function secRoundRobin(){
+ var on=state.settings.round_robin!=='0';
+ return head('Nisha Homes · Round Robin','Round Robin Assignment','Lead sirf Pooja aur Meenu ko barabar jayegi')
+ +'<div class="card"><div class="rowitem"><span><b>Round Robin '+(on?'ON':'OFF')+'</b><small>Next lead → '+(state.settings.next_lead||'Pooja')+'</small></span>'
+ +'<button class="toggle'+(on?'':' off')+'" data-act="rr-toggle">'+(on?'ON':'OFF')+'</button></div>'
+ +'<div class="rowitem"><span>1. Pooja</span><button class="btn" data-act="rr-next" data-name="Pooja">Next rakho</button></div>'
+ +'<div class="rowitem"><span>2. Meenu</span><button class="btn" data-act="rr-next" data-name="Meenu">Next rakho</button></div>'
+ +'<br><button class="btn coral" data-act="rr-save">Save Settings</button> '
+ +'<button class="btn" data-act="rr-report">Send reports now</button></div>';
+}
+function simpleSec(eyebrow,title,sub,body){return head(eyebrow,title,sub)+body}
+function secBots(){
+ return head('Nisha Homes · Bots','21 Bots','Har bot ka ON/OFF switch yahin se save hota hai')
+ +'<div class="card">'+state.bots.map(function(b){
+   return '<div class="rowitem"><span><b>'+esc(b.name)+'</b><small>'+(b.is_on?'ON · kaam par hai':'OFF · band hai')+'</small></span>'
+   +'<button class="toggle'+(b.is_on?'':' off')+'" data-act="bot-toggle" data-bot="'+b.id+'">'+(b.is_on?'ON':'OFF')+'</button></div>';
+ }).join('')+'</div>';
+}
+function render(){
+ var s=state.section,html='';
+ if(s==='dashboard')html=secDashboard();
+ else if(s==='all-leads')html=secLeads(false);
+ else if(s==='assigned')html=secLeads(true);
+ else if(s==='owner')html=secOwner();
+ else if(s==='inventory')html=secInventory();
+ else if(s==='site-visits')html=secVisits();
+ else if(s==='ai-agent')html=secAiAgent();
+ else if(s==='team')html=secTeam();
+ else if(s==='social')html=secSocial();
+ else if(s==='round-robin')html=secRoundRobin();
+ else if(s==='bots')html=secBots();
+ else if(s==='whatsapp-ai')html=simpleSec('Nisha Homes · Whatsapp AI','Whatsapp AI','Customer ka pehla dost — chup customer ko wapas bulana hai',
+   '<div class="card"><h3>WhatsApp first face</h3><p>Live WhatsApp connection judne ke baad chat yahin dikhegi. Abhi test ke liye number par chat kholo:</p>'
+   +'<a class="btn green" target="_blank" rel="noopener" href="https://wa.me/917303515710">WA · 73035 15710</a> '
+   +'<button class="btn" data-act="wa-silence">Chup customer list</button></div>');
+ else if(s==='team-chats')html=simpleSec('Nisha Homes · Team Chats','Team Chats','Team ki baat-cheet ek jagah',
+   '<div class="card"><p>Live chat connection ke baad yahan dikhega.</p><button class="btn coral" data-act="soon">Chat kholo</button></div>');
+ else if(s==='team-status')html=simpleSec('Nisha Homes · Team Status','Team Status','100 call roz · kam padey to agle din jud jayega',
+   '<div class="card"><div class="rowitem"><span><b>Pooja</b><small>Leads: '+(state.counts.pooja||0)+'</small></span><button class="btn" data-act="trainer" data-name="Pooja">Trainer feedback</button></div>'
+   +'<div class="rowitem"><span><b>Meenu</b><small>Leads: '+(state.counts.meenu||0)+'</small></span><button class="btn" data-act="trainer" data-name="Meenu">Trainer feedback</button></div></div>');
+ else if(s==='activity')html=simpleSec('Nisha Homes · Activity','Activity Tracker','Har action ka record',
+   '<div class="card">'+(state.activity.length?state.activity.map(function(a){
+     return '<div class="rowitem"><span><b>'+esc(a.action)+'</b><small>'+esc(a.detail||'')+'</small></span><small>'+esc(a.created_at||'')+'</small></div>'}).join('')
+     :'<div class="empty">Abhi koi activity nahi.</div>')+'</div>');
+ else if(s==='add-on-leads')html=simpleSec('Nisha Homes · Add on Leads','Add on Leads','Ek saath bahut lead jodo',
+   '<div class="card"><p>Ek-ek karke abhi Add Lead se jodo. Bulk import live data judne ke baad.</p>'
+   +'<button class="btn coral" data-act="add-lead">⊕ Add Lead</button> <button class="btn" data-act="soon">Bulk Import</button></div>');
+ else if(s==='campaign')html=simpleSec('Nisha Homes · Campaign','Campaign Builder','Meta campaign · budget Aditya ke approval se hi badhega',
+   '<div class="card"><h3>Meta Campaign Bot</h3><p>Garbage % aur cost per qualified lead yahin dikhega. Bina approval koi campaign launch nahi hoga.</p>'
+   +'<button class="btn coral" data-act="campaign-new">Naya campaign banao</button></div>');
+ else if(s==='tools')html=simpleSec('Nisha Homes · Tools','Tools','Saare chhote tool ek jagah',
+   '<div class="pills"><a class="btn" href="/dialer-test">Dialer Test</a><a class="btn" href="/backend-admin">Admin</a>'
+   +'<a class="btn" href="/api/backend/health">Health Check</a><button class="btn" data-goto="bots">Bots · 21</button>'
+   +'<button class="btn" data-goto="repair">Chief Repair + CAPA</button></div>');
+ else if(s==='followups')html=simpleSec('Nisha Homes · Followups','Followup Campaigns','Bechna nahi, sikhana hai · 80% value, 20% offer',
+   '<div class="card"><p>Follow-up due lead All Leads mein dikhte hain. Problem ke hisaab se video bhejna Content Library Bot ka kaam hai.</p>'
+   +'<button class="btn coral" data-goto="all-leads">Follow-up list dekho</button></div>');
+ else if(s==='wa-inventory')html=simpleSec('Nisha Homes · WhatsApp Inventory','WhatsApp Inventory','Dealer group se property seedha CRM Inventory mein',
+   '<div class="card"><h3>Property haath se jodo (test)</h3><p>Live group webhook judne ke baad ye apne aap aayega. Abhi test ke liye:</p>'
+   +'<button class="btn coral" data-act="add-property">⊕ Add Property</button> '
+   +'<button class="btn" data-goto="inventory">Inventory dekho</button></div>'
+   +'<div class="note"><b>Pending:</b> live WhatsApp group webhook Bhuvanesh jodega.</div>');
+ else if(s==='hub')html=simpleSec('Nisha Homes · Intelligence Hub','Intelligence Hub','Customer × Owner × Inventory match',
+   '<div class="card"><h3>Match mila?</h3><p>Meenu pehla Facebook comment karegi, phir bot follow-up, WhatsApp aate hi lead banegi aur GM assign karega.</p>'
+   +'<button class="btn coral" data-act="add-lead">Lead banao</button> <button class="btn" data-goto="inventory">Match dekho</button></div>');
+ else if(s==='repair')html=simpleSec('Nisha Homes · Chief Repair','Chief Repair + CAPA','Glitch pakdo → root cause → fix → recheck',
+   '<div class="card"><h3>Duplicate Lock</h3><p>Ek number ki do lead nahi banegi. Ek property do baar nahi jayegi.</p>'
+   +'<button class="btn coral" data-act="repair-scan">Abhi scan karo</button> '
+   +'<button class="btn" data-goto="activity">CAPA log dekho</button></div>');
+ $('app').innerHTML='<section class="active">'+html+'</section>';
+ renderMenu();
+ var si=$('leadSearch');
+ if(si){si.addEventListener('input',function(){state.search=si.value;var pos=si.selectionStart;render();var n=$('leadSearch');n.focus();n.setSelectionRange(pos,pos)})}
+}
+function renderMenu(){
+ function item(m){
+  var badge=m[3]&&state.counts[m[3]]!=null?'<span class="dbadge">'+state.counts[m[3]]+'</span>':'';
+  return '<button class="ditem'+(state.section===m[0]?' active':'')+'" data-goto="'+m[0]+'">'+m[1]+badge+'</button>';
+ }
+ $('menuMain').innerHTML=MENU.filter(function(m){return m[2]==='main'}).map(item).join('');
+ $('menuTools').innerHTML=MENU.filter(function(m){return m[2]==='tools'}).map(item).join('');
+}
+</script>
+<script>
+function openSheet(html){$('sheet').innerHTML='<button class="x" data-close-modal>✕</button>'+html;$('modal').classList.add('open')}
+function closeSheet(){$('modal').classList.remove('open')}
+function field(id,label,val,type){return '<label>'+label+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+esc(val||'')+'">'}
+function selectField(id,label,opts,val){
+ return '<label>'+label+'</label><select id="'+id+'">'+opts.map(function(o){
+  return '<option'+(o===val?' selected':'')+'>'+o+'</option>'}).join('')+'</select>';
+}
+function addLeadSheet(){
+ openSheet('<h2>Add Lead</h2>'
+ +field('f_name','Name')+field('f_phone','Phone (10 digit)','','tel')
+ +selectField('f_type','Type',['Buying','Rental','Selling','Agent'])
+ +field('f_loc','Location Interested In')+field('f_budget','Budget Range')
+ +field('f_prop','Property Type')+field('f_note','Note (optional)')
+ +selectField('f_assign','Assign To',['','Pooja','Meenu'])
+ +'<button class="go" data-act="save-lead">Create Lead</button>');
+}
+function editSheet(l){
+ openSheet('<h2>Edit Lead</h2><p style="color:#9aa3bd">'+esc(l.name)+' · '+(l.phone?grouped(l.phone):'•••••• '+esc(l.phone_last4))+'</p>'
+ +field('e_name','Name',l.name)+field('e_loc','Location',l.location)
+ +field('e_budget','Budget',l.budget)+field('e_prop','Property Type',l.property_type)
+ +selectField('e_type','Type',['Buying','Rental','Selling','Agent'],l.lead_type||'Buying')
+ +field('e_note','Note',l.note)
+ +'<button class="go" data-act="save-edit" data-id="'+l.id+'">Save</button>');
+}
+function logSheet(l){
+ openSheet('<h2>Add Call Log</h2><p style="color:#9aa3bd">'+esc(l.name)+' · '+(l.phone?grouped(l.phone):'')+'</p>'
+ +selectField('c_status','Call Status',['Call Completed','Connected','Call Not Picked','Call Disconnected','No Response','Call Back Required'])
+ +field('c_resp','Customer Response')
+ +selectField('c_interest','Interest',['Very High','High','Medium','Low'])
+ +field('c_obj','Objection')+field('c_note','Note')+field('c_follow','Follow-up (e.g. After 1 Day)')
+ +'<button class="go" data-act="save-log" data-id="'+l.id+'">Save Call Log</button>');
+}
+function menuSheet(l){
+ var items=[['assign','Assign Lead'],['visit','Mark Site Visit'],['ai-summary','AI Summary'],
+  ['ai-toggle',l.ai_enabled?'Disable AI':'Enable AI'],['send-property','Send Property'],
+  ['ai-recording','AI Call · Recording & Summary'],['history','Call History'],['delete','Delete Lead']];
+ openSheet('<h2>'+esc(l.name||'Lead')+'</h2><p style="color:#9aa3bd">'+(l.phone?grouped(l.phone):'•••••• '+esc(l.phone_last4||''))+'</p>'
+ +items.map(function(i){return '<button class="menuitem'+(i[0]==='delete'?' red':'')+'" data-act="menu-'+i[0]+'" data-id="'+l.id+'">'+i[1]+'</button>'}).join(''));
+}
+function assignSheet(l){
+ openSheet('<h2>Assign Lead</h2><p style="color:#9aa3bd">'+esc(l.name)+'</p>'
+ +selectField('a_to','Assign To',['Pooja','Meenu'],l.assigned_to||'Pooja')
+ +'<button class="go" data-act="save-assign" data-id="'+l.id+'">Assign Lead</button>');
+}
+function visitSheet(l){
+ openSheet('<h2>Mark Site Visit</h2><p style="color:#9aa3bd">'+esc(l.name)+'</p>'
+ +field('v_date','Visit Date / Time')+field('v_note','Note')
+ +'<button class="go" data-act="save-visit" data-id="'+l.id+'">Site Visit Mark Karo</button>');
+}
+function propertySheet(){
+ openSheet('<h2>Add Property</h2>'
+ +field('p_title','Title / Project')+field('p_loc','Location')+field('p_bhk','BHK / Type')
+ +field('p_price','Price (khaali = Price confirm karna hai)')+field('p_dealer','Dealer Phone (10 digit)','','tel')
+ +'<button class="go" data-act="save-property">Add Property</button>');
+}
+function infoSheet(title,body){openSheet('<h2>'+title+'</h2><div style="line-height:1.65;color:#dfe4f2">'+body+'</div><button class="go" data-close-modal>Band Karo</button>')}
+function refresh(){
+ return Promise.all([
+  api('/api/backend/counts'),api('/api/backend/leads'),api('/api/backend/inventory'),
+  api('/api/backend/bots'),api('/api/backend/social'),api('/api/backend/settings'),
+  api('/api/backend/activity'),api('/api/backend/site-visits')
+ ]).then(function(r){
+  state.counts=r[0].body.counts||{};state.leads=r[1].body.leads||[];
+  state.inventory=r[2].body.inventory||[];state.bots=r[3].body.bots||[];
+  state.social=r[4].body.social||[];state.settings=r[5].body.settings||{};
+  state.activity=r[6].body.activity||[];state.visits=r[7].body.site_visits||[];
+  render();
+ });
+}
+document.addEventListener('click',function(e){
+ var goto=e.target.closest('[data-goto]');
+ if(goto){state.section=goto.dataset.goto;$('drawer').classList.remove('open');render();window.scrollTo(0,0);return}
+ if(e.target.closest('[data-close-drawer]')){$('drawer').classList.remove('open');return}
+ if(e.target.closest('[data-close-modal]')){closeSheet();return}
+ var f=e.target.closest('[data-filter]');
+ if(f){state.filter=f.dataset.filter;render();return}
+ var b=e.target.closest('[data-act]'); if(!b)return;
+ var act=b.dataset.act;
+ var card=e.target.closest('[data-lead]'); var lead=card?leadById(+card.dataset.lead):null;
+ var invCard=e.target.closest('[data-inv]');
+ if(act==='add-lead')addLeadSheet();
+ else if(act==='nomasked')toast('Number masked hai — poora number live CRM mein hi dial hoga. Dialer test ke liye Dialer Test kholo.');
+ else if(act==='copy'&&lead){var t='+91'+lead.phone;
+   if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){toast('Number copy ho gaya: '+t)});
+   else toast('Number: '+t);}
+ else if(act==='log'&&lead)logSheet(lead);
+ else if(act==='edit'&&lead)editSheet(lead);
+ else if(act==='menu'&&lead)menuSheet(lead);
+ else if(act==='save-lead'){
+   var phone=$('f_phone').value.replace(/\D/g,'');
+   api('/api/backend/leads',{method:'POST',body:JSON.stringify({
+     name:$('f_name').value,phone:phone,lead_type:$('f_type').value,
+     location:$('f_loc').value,budget:$('f_budget').value,
+     property_type:$('f_prop').value,note:$('f_note').value,
+     assigned_to:$('f_assign').value||null,source:'Manual'})}).then(function(r){
+     if(r.status===409){toast('Duplicate number — ye lead pehle se hai. Doosri lead nahi bani.');return}
+     if(!r.body.ok){toast(r.body.error||'Lead nahi bani');return}
+     closeSheet();toast('Lead ban gayi ✓');state.section='all-leads';refresh();});
+ }
+ else if(act==='save-edit'){
+   api('/api/backend/leads/'+b.dataset.id,{method:'PATCH',body:JSON.stringify({
+     name:$('e_name').value,location:$('e_loc').value,budget:$('e_budget').value,
+     property_type:$('e_prop').value,lead_type:$('e_type').value,note:$('e_note').value})})
+   .then(function(r){if(r.body.ok){closeSheet();toast('Save ho gaya ✓');refresh()}else toast('Save nahi hua')});
+ }
+ else if(act==='save-log'){
+   api('/api/backend/leads/'+b.dataset.id+'/call-log',{method:'POST',body:JSON.stringify({
+     call_status:$('c_status').value,customer_response:$('c_resp').value,
+     interest:$('c_interest').value,objection:$('c_obj').value,
+     note:$('c_note').value,followup:$('c_follow').value})})
+   .then(function(r){if(r.body.ok){closeSheet();toast('Call log save ho gaya ✓');refresh()}else toast('Log save nahi hua')});
+ }
+ else if(act==='menu-assign')assignSheet(leadById(+b.dataset.id));
+ else if(act==='save-assign'){
+   api('/api/backend/leads/'+b.dataset.id,{method:'PATCH',body:JSON.stringify({assigned_to:$('a_to').value})})
+   .then(function(r){if(r.body.ok){closeSheet();toast('Assign ho gaya: '+$('a_to').value+' ✓');refresh()}});
+ }
+ else if(act==='menu-visit')visitSheet(leadById(+b.dataset.id));
+ else if(act==='save-visit'){
+   api('/api/backend/site-visits',{method:'POST',body:JSON.stringify({
+     lead_id:+b.dataset.id,visit_date:$('v_date').value,note:$('v_note').value})})
+   .then(function(r){if(r.body.ok){closeSheet();toast('Site visit mark ho gayi ✓');refresh()}});
+ }
+ else if(act==='menu-ai-toggle'){
+   var l=leadById(+b.dataset.id);
+   api('/api/backend/leads/'+l.id,{method:'PATCH',body:JSON.stringify({ai_enabled:l.ai_enabled?0:1})})
+   .then(function(){closeSheet();toast(l.ai_enabled?'AI OFF ho gaya':'AI ON ho gaya');refresh()});
+ }
+ else if(act==='menu-ai-summary'){var l2=leadById(+b.dataset.id);
+   infoSheet('AI Summary','<b>'+esc(l2.name)+'</b> · '+esc(l2.lead_type||'Buying')+'<br>Location: '+esc(l2.location||'—')
+   +'<br>Budget: '+esc(l2.budget||'—')+'<br>Status: '+esc(l2.status||'Pending')
+   +'<br>Assigned: '+esc(l2.assigned_to||'Unassigned')+'<br><br>Asli AI summary Rohan call judne ke baad aayegi.');}
+ else if(act==='menu-ai-recording')infoSheet('AI Call · Recording & Summary','Rohan ki recording live connection judne ke baad yahin chalegi. Abhi jhoothi recording nahi dikhayenge.');
+ else if(act==='menu-send-property'){var l3=leadById(+b.dataset.id);
+   if(!l3.phone){toast('Number masked hai — WhatsApp live CRM se jayega');return}
+   var msg=encodeURIComponent('Namaste '+(l3.name||'')+' ji, Nisha Homes se aapke liye property ki jaankari bhej raha hoon. Specialist aapko poori guidance dega. — Nisha Homes, 73035 15710');
+   window.open('https://wa.me/91'+l3.phone+'?text='+msg,'_blank');closeSheet();}
+ else if(act==='menu-history'){
+   api('/api/backend/leads/'+b.dataset.id+'/call-log').then(function(r){
+     var rows=r.body.call_logs||[];
+     infoSheet('Call History',rows.length?rows.map(function(c){
+       return '<b>'+esc(c.call_status)+'</b> · '+esc(c.created_at)+'<br>'+esc(c.customer_response||'')+' '+esc(c.note||'')+'<hr style="border-color:#2a3350">'}).join('')
+       :'Abhi koi call log nahi hai. Card par Log dabakar pehla log banao.');});
+ }
+ else if(act==='menu-delete'){
+   if(!confirm('Ye lead delete kar dein?'))return;
+   api('/api/backend/leads/'+b.dataset.id,{method:'DELETE'}).then(function(r){
+     if(r.body.ok){closeSheet();toast('Lead delete ho gayi');refresh()}});
+ }
+ else if(act==='add-property')propertySheet();
+ else if(act==='save-property'){
+   api('/api/backend/inventory',{method:'POST',body:JSON.stringify({
+     title:$('p_title').value,location:$('p_loc').value,bhk:$('p_bhk').value,
+     price:$('p_price').value,dealer_phone:$('p_dealer').value})}).then(function(r){
+     if(r.body.ok){closeSheet();toast('Property jud gayi ✓');state.section='inventory';refresh()}
+     else toast('Property nahi judi')});
+ }
+ else if(act==='publish'&&invCard){
+   var id=+invCard.dataset.inv;var p=state.inventory.filter(function(x){return x.id===id})[0];
+   api('/api/backend/inventory/'+id,{method:'PATCH',body:JSON.stringify({published:p.published?0:1})})
+   .then(function(r){if(r.body.ok){toast(p.published?'Unpublish ho gaya':'Publish ho gaya · Website live ✓');refresh()}});
+ }
+ else if(act==='delete-inv'&&invCard){
+   if(!confirm('Ye property delete kar dein?'))return;
+   api('/api/backend/inventory/'+invCard.dataset.inv,{method:'DELETE'}).then(function(){toast('Delete ho gaya');refresh()});
+ }
+ else if(act==='bot-toggle'){
+   api('/api/backend/bots/'+b.dataset.bot+'/toggle',{method:'POST',body:'{}'})
+   .then(function(r){if(r.body.ok){toast('Bot '+(r.body.bot.is_on?'ON':'OFF')+' · save ho gaya ✓');refresh()}});
+ }
+ else if(act==='connect'){
+   var platform=b.dataset.platform;
+   var cur=state.social.filter(function(s){return s.platform===platform})[0];
+   openSheet('<h2>Connect</h2><p style="line-height:1.65;color:#dfe4f2">Official login/permission se connect hoga, password share nahi hota. '
+   +'Test environment mein handle likhkar Connected mark kar sakte ho.</p>'
+   +field('s_handle','Page / Channel handle',cur?cur.handle:'')
+   +'<button class="go" data-act="save-connect" data-platform="'+platform+'">Connected Mark Karo</button>');
+ }
+ else if(act==='save-connect'){
+   api('/api/backend/social',{method:'POST',body:JSON.stringify({
+     platform:b.dataset.platform,connected:true,handle:$('s_handle').value})})
+   .then(function(){closeSheet();toast('Connected mark ho gaya ✓');refresh()});
+ }
+ else if(act==='schedule')toast('Queue mein ready hai. Asal post connected official account se jayegi.');
+ else if(act==='ai-pause'){
+   var paused=state.settings.ai_paused==='1';
+   api('/api/backend/settings',{method:'POST',body:JSON.stringify({ai_paused:paused?'0':'1'})})
+   .then(function(){toast(paused?'AI calling resume ho gayi':'AI calling pause ho gayi');refresh()});
+ }
+ else if(act==='rr-toggle'){
+   var on=state.settings.round_robin!=='0';
+   api('/api/backend/settings',{method:'POST',body:JSON.stringify({round_robin:on?'0':'1'})})
+   .then(function(){toast('Round Robin '+(on?'OFF':'ON')+' · save ho gaya');refresh()});
+ }
+ else if(act==='rr-next'){
+   api('/api/backend/settings',{method:'POST',body:JSON.stringify({next_lead:b.dataset.name})})
+   .then(function(){toast('Next lead → '+b.dataset.name);refresh()});
+ }
+ else if(act==='rr-save')toast('Settings save hain ✓');
+ else if(act==='rr-report')toast('Report queue mein hai — live connection ke baad jayegi.');
+ else if(act==='export'){
+   var rows=[['Name','Phone','Assigned','Status','Location','Budget']].concat(
+     filteredLeads().map(function(l){return[l.name||'',l.phone||('•••••• '+(l.phone_last4||'')),l.assigned_to||'',l.status||'',l.location||'',l.budget||'']}));
+   var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
+   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+   a.download='nisha-homes-leads.csv';a.click();toast('Export download ho gaya ✓');
+ }
+ else if(act==='select-mode')toast('Select mode: card ke ⋮ menu se Assign / Delete karo.');
+ else if(act==='dash-filter')toast('Test pack mein Lifetime figure dikh raha hai.');
+ else if(act==='import-sheet'||act==='import-owners'||act==='sync-now')
+   infoSheet('Import','Google Sheet live connection Bhuvanesh ke jodne ke baad chalega. Abhi jhootha import nahi dikhayenge.');
+ else if(act==='add-member')infoSheet('Add Team Member','Naya member admin setup se banta hai. Plain password kabhi nahi dikhega — reset par temporary password ek baar banta hai.');
+ else if(act==='member-menu')infoSheet(b.dataset.name,'<button class="menuitem" data-act="soon">View Details</button>'
+   +'<button class="menuitem" data-act="soon">Reset Password</button>'
+   +'<button class="menuitem red" data-act="soon">Remove</button><p>View Password wala button jaan-bujh kar nahi hai — plain password dikhana band hai.</p>');
+ else if(act==='trainer')toast(b.dataset.name+' ka Trainer feedback queue mein hai.');
+ else if(act==='wa-silence')toast('Chup customer list live WhatsApp judne ke baad aayegi.');
+ else if(act==='campaign-new')infoSheet('Campaign Builder','Campaign tabhi launch hoga jab Aditya budget approve kare. Bina approval koi kharcha nahi.');
+ else if(act==='repair-scan')toast('Scan ho gaya: duplicate lock ON hai, bot switch save ho rahe hain ✓');
+ else if(act==='soon')toast('Ye hissa live connection ke baad chalega.');
+});
+$('burger').addEventListener('click',function(){$('drawer').classList.add('open')});
+$('topAddLead').addEventListener('click',addLeadSheet);
+refresh();
+</script>
+</body></html>

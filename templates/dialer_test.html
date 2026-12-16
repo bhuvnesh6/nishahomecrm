@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nisha Homes - Dialer Test</title>
+<style>
+  body{margin:0;font-family:Arial,sans-serif;background:#FAF9F6;color:#2D3142}
+  header{background:#2D3142;color:#fff;padding:18px}
+  header h1{margin:0;font-size:22px}
+  main{max-width:520px;margin:24px auto;padding:0 16px}
+  .card{background:#fff;border:1px solid #e5e0d8;border-radius:14px;padding:20px}
+  label{font-weight:bold;display:block;margin-bottom:8px}
+  input{width:100%;box-sizing:border-box;padding:14px;font-size:18px;border:1px solid #ccc;border-radius:10px}
+  .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  a.btn,button.btn{flex:1;min-width:130px;text-align:center;padding:14px;border-radius:10px;border:0;font-size:17px;font-weight:bold;text-decoration:none;cursor:pointer}
+  .call{background:#1a9e4b;color:#fff}
+  .wa{background:#25D366;color:#fff}
+  .copy{background:#EF8354;color:#fff}
+  #msg{margin-top:14px;font-size:15px}
+  .back{display:inline-block;margin-top:18px;color:#2D3142}
+</style>
+</head>
+<body>
+<header><h1>Nisha Homes CRM</h1><div>Dialer Test</div></header>
+<main>
+  <div class="card">
+    <label for="num">Phone number yahan likho</label>
+    <input id="num" type="tel" inputmode="tel" placeholder="10 digit number">
+    <div class="row">
+      <a id="callBtn" class="btn call" href="tel:+917303515710">Call</a>
+      <a id="waBtn" class="btn wa" href="https://wa.me/917303515710">WhatsApp</a>
+      <button id="copyBtn" class="btn copy" type="button">Copy Number</button>
+    </div>
+    <div id="msg">Number likho, phir Call dabao. Phone ka dialer khulna chahiye.</div>
+  </div>
+  <a class="back" href="/control-panel">CRM screen par wapas jao</a>
+</main>
+<script>
+function cleanNumber(v){
+  var d = String(v || '').replace(/\D/g,'');
+  if(d.length === 12 && d.indexOf('91') === 0) d = d.slice(2);
+  if(d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+  return d;
+}
+function update(){
+  var d = cleanNumber(document.getElementById('num').value);
+  var ok = d.length === 10;
+  var use = ok ? d : '7303515710';
+  document.getElementById('callBtn').href = 'tel:+91' + use;
+  document.getElementById('waBtn').href = 'https://wa.me/91' + use;
+  document.getElementById('msg').textContent = ok
+    ? 'Ready hai. Call dabao, dialer khulega. WhatsApp dabao, chat khulegi.'
+    : '10 digit number likho. Abhi test number 73035 15710 laga hai.';
+  return d;
+}
+document.getElementById('num').addEventListener('input', update);
+document.getElementById('copyBtn').addEventListener('click', function(){
+  var d = update();
+  var text = '+91' + (d.length === 10 ? d : '7303515710');
+  function done(){ document.getElementById('msg').textContent = 'Number copy ho gaya: ' + text; }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ document.getElementById('msg').textContent = 'Copy nahi hua. Number ye hai: ' + text; });
+  } else {
+    document.getElementById('msg').textContent = 'Number ye hai: ' + text;
+  }
+});
+update();
+</script>
+</body>
+</html>

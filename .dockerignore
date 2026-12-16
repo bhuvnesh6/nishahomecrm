@@ -1,0 +1,9 @@
+.git
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.flask_secret_key
+__pycache__
+README.txt
+local_config.py

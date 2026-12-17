@@ -250,12 +250,19 @@ function secTeam(){
 function secSocial(){
  var names={facebook:'Facebook Page',instagram:'Instagram',youtube:'YouTube',google_business:'Google Business'};
  var btns=state.social.map(function(s){
-  return '<div class="rowitem"><span><b>'+names[s.platform]+'</b><small>'+(s.connected?'Connected · '+esc(s.handle||''):'Not connected')+'</small></span>'
-  +'<button class="btn '+(s.connected?'green':'coral')+'" data-act="connect" data-platform="'+s.platform+'">'+(s.connected?'✓ Connected':'Connect')+'</button></div>';
+  var status=s.connected?('✓ Connected · '+esc(s.handle||''))
+   :(s.config_ready?'Not connected — Connect dabao, official login khulega'
+     :'Config baaki hai: '+esc((s.missing_config||[]).join(', '))+' (.env mein bharo)');
+  var err=(!s.connected&&s.last_error)?'<small style="color:#c0392b">Last error: '+esc(s.last_error)+'</small>':'';
+  var btn=s.connected
+   ?'<button class="btn" data-act="disconnect" data-platform="'+s.platform+'">Disconnect</button>'
+   :'<a class="btn coral" href="'+esc(s.connect_url||('#'))+'">Connect</a>';
+  return '<div class="rowitem"><span><b>'+names[s.platform]+'</b><small>'+status+'</small>'+err
+   +'<small>Redirect URL: '+esc(s.redirect_uri||'')+'</small></span>'+btn+'</div>';
  }).join('');
  return head('Nisha Homes · Social','Social Media Studio','Subah education, shaam education/product · 80% education, 20% product')
  +'<div class="card"><h3>Connect accounts</h3>'+btns
- +'<p>Connect dabane par official login/permission ka step khulega. Password share nahi hota.</p></div>'
+ +'<p>Connect dabane par official Google/Meta login khulega. Password share nahi hota, CRM mein save bhi nahi hota. Config khali ho to Connect dabane par saaf step dikhega — jhootha Connected nahi dikhega.</p></div>'
  +'<div class="card"><h3>Aaj ka schedule</h3>'
  +'<div class="rowitem"><span>Morning · Investment education</span><button class="btn" data-act="schedule">Schedule</button></div>'
  +'<div class="rowitem"><span>Evening · Education / Product</span><button class="btn" data-act="schedule">Schedule</button></div>'
@@ -515,18 +522,10 @@ document.addEventListener('click',function(e){
    api('/api/backend/bots/'+b.dataset.bot+'/toggle',{method:'POST',body:'{}'})
    .then(function(r){if(r.body.ok){toast('Bot '+(r.body.bot.is_on?'ON':'OFF')+' · save ho gaya ✓');refresh()}});
  }
- else if(act==='connect'){
-   var platform=b.dataset.platform;
-   var cur=state.social.filter(function(s){return s.platform===platform})[0];
-   openSheet('<h2>Connect</h2><p style="line-height:1.65;color:#dfe4f2">Official login/permission se connect hoga, password share nahi hota. '
-   +'Test environment mein handle likhkar Connected mark kar sakte ho.</p>'
-   +field('s_handle','Page / Channel handle',cur?cur.handle:'')
-   +'<button class="go" data-act="save-connect" data-platform="'+platform+'">Connected Mark Karo</button>');
- }
- else if(act==='save-connect'){
-   api('/api/backend/social',{method:'POST',body:JSON.stringify({
-     platform:b.dataset.platform,connected:true,handle:$('s_handle').value})})
-   .then(function(){closeSheet();toast('Connected mark ho gaya ✓');refresh()});
+ else if(act==='disconnect'){
+   if(!confirm('Ye account disconnect kar dein? Token delete ho jayega.'))return;
+   api('/api/backend/social/'+b.dataset.platform+'/disconnect',{method:'POST',body:'{}'})
+   .then(function(){toast('Disconnect ho gaya');refresh()});
  }
  else if(act==='schedule')toast('Queue mein ready hai. Asal post connected official account se jayegi.');
  else if(act==='ai-pause'){
@@ -568,6 +567,13 @@ document.addEventListener('click',function(e){
 });
 $('burger').addEventListener('click',function(){$('drawer').classList.add('open')});
 $('topAddLead').addEventListener('click',addLeadSheet);
-refresh();
+refresh().then(function(){
+ var q=new URLSearchParams(location.search);
+ if(q.get('social_msg')||q.get('social_error')){
+   state.section='social';render();
+   toast(q.get('social_msg')||q.get('social_error'));
+   history.replaceState(null,'','/control-panel');
+ }
+});
 </script>
 </body></html>

@@ -6,3 +6,5 @@
 .flask_secret_key
 __pycache__/
 local_config.py
+.env
+social_config.py

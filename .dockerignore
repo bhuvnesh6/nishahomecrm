@@ -7,3 +7,5 @@
 __pycache__
 README.txt
 local_config.py
+.env
+social_config.py

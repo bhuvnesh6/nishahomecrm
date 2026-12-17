@@ -1,3 +1,95 @@
+NISHA HOMES - BACKEND PACK v5 (Social Connect functionality)
+=============================================================
+Bhuvanesh bhaiya, aapne bola tha next version mein account
+connect ki functionality jodo, phir aap connect karoge.
+v5 mein jod di hai. Aapko sirf apply + connect karna hai.
+
+KYA JUDA HAI
+------------
+Social Media Studio screen par 4 Connect button asal OAuth
+se kaam karte hain:
+- YouTube          -> Google login (developer console wala)
+- Google Business  -> Google login (wahi ek Google config)
+- Facebook Page    -> Meta Graph API login
+- Instagram        -> Meta Graph API login (Page se linked
+                      Instagram Business account milega)
+Connect ke baad account ka naam screen par dikhega, token
+database (/data, project ke bahar) mein save hoga.
+Disconnect button bhi hai. Password CRM mein save nahi hota.
+Config khali ho ya Meta/Google mana kare to screen par saaf
+wajah dikhegi - jhootha Connected kabhi nahi dikhega.
+v4 ki saari cheezein waisi ki waisi hain (button, dialer,
+bots, port 7899, database bahar).
+
+STEP 1 - PACK APPLY KARO (purana tareeka)
+-----------------------------------------
+        git pull
+        docker compose up -d --build
+Data safe rahega (database project ke bahar hai).
+
+STEP 2 - .env FILE BANAO (server par, ek baar)
+----------------------------------------------
+Pack mein .env.example hai. Usko copy karke .env banao
+(project folder mein, docker-compose.yml ke saath) aur
+ye values bharo:
+        GOOGLE_CLIENT_ID=
+        GOOGLE_CLIENT_SECRET=
+        META_APP_ID=
+        META_APP_SECRET=
+        PUBLIC_BASE_URL=https://clonecrm.nishahomes.com
+.env git mein kabhi commit nahi hogi (.gitignore mein hai).
+Secret group/chat mein mat bhejo, mujhe bhi nahi.
+Phir:   docker compose up -d --build
+
+STEP 3 - GOOGLE CONSOLE MEIN REDIRECT URL PASTE KARO
+----------------------------------------------------
+Google Cloud Console > APIs & Services > Credentials >
+apna OAuth client kholo > Authorized redirect URIs mein
+ye ek line jodo:
+        https://clonecrm.nishahomes.com/social/callback/google
+Saath mein ye API enable rakho: YouTube Data API v3,
+My Business Account Management API.
+(Apna domain alag ho to PUBLIC_BASE_URL wala domain lagao.
+Screen par bhi har account ke neeche redirect URL likha
+aayega - wahi copy karna hai.)
+
+STEP 4 - META APP MEIN REDIRECT URL PASTE KARO
+----------------------------------------------
+Meta App Dashboard > Facebook Login > Settings >
+Valid OAuth Redirect URIs mein ye ek line jodo:
+        https://clonecrm.nishahomes.com/social/callback/meta
+Note: Meta developer account/app restricted hai to Meta
+login par mana kar sakta hai. Woh wajah screen par saaf
+dikhegi. Code taiyaar hai; restriction hate to wahi
+Connect button bina code badle chal jayega.
+
+STEP 5 - CONNECT KARO
+---------------------
+CRM kholo > Social Media Studio > har account par
+Connect dabao > official login se permission do.
+Wapas CRM par Connected + account naam dikhega.
+Facebook/Instagram ke liye Page admin wale account se
+login karna, aur Instagram Business account Page se
+linked hona chahiye.
+
+CHECK
+-----
+        curl http://localhost:7899/api/backend/health
+"version": 5 aur social_config mein google_ready /
+meta_ready true aana chahiye (config bharne ke baad).
+
+SACH - JO ABHI NAHI HOGA
+------------------------
+- Connect ho jayega, token save ho jayega. Asal post
+  bhejna agla step hai (connect ke baad jodega).
+- Meta app restricted raha to Facebook/Instagram connect
+  Meta ki taraf se rukega - screen par wajah dikhegi.
+
+Jahan atko, group mein bas woh line/screenshot bhej do.
+Hal main dunga. Dhanyavaad bhaiya.
+
+---------------------------------------------------------
+
 NISHA HOMES - BACKEND PACK v4 (Tool ke andar saare button)
 =========================================================
 Bhuvanesh bhaiya, aapne sahi bola tha - v3 mein tool ke andar

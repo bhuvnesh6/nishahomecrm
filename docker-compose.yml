@@ -1,4 +1,4 @@
-# Nisha Homes Backend Pack v2 - Docker Compose
+# Nisha Homes Backend Pack v5 - Docker Compose
 # Chalana:   docker compose up -d --build
 # Update:    git pull && docker compose up -d --build
 # Data project folder ke BAHAR ../nisha-homes-data mein rahega,
@@ -15,3 +15,9 @@ services:
       PORT: "7899"
     volumes:
       - ../nisha-homes-data:/data
+      # v5 social connect - values server ki .env file se aayengi
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}

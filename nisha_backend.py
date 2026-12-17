@@ -12,9 +12,15 @@
 # plain password kahin nahi dikhta.
 
 import hashlib
+import json
 import os
 import re
+import secrets
 import sqlite3
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from functools import wraps
 
 from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
@@ -101,6 +107,14 @@ def init_db():
         ("leads","followup","TEXT"),("leads","lead_type","TEXT DEFAULT 'Buying'"),
         ("inventory","published","INTEGER DEFAULT 0"),
         ("inventory","bhk","TEXT"),("inventory","dealer_phone","TEXT"),
+        # v5: social OAuth token/status (token API mein kabhi nahi jata)
+        ("social_connections","account_id","TEXT"),
+        ("social_connections","access_token","TEXT"),
+        ("social_connections","refresh_token","TEXT"),
+        ("social_connections","token_expires_at","INTEGER"),
+        ("social_connections","scopes","TEXT"),
+        ("social_connections","connected_at","TEXT"),
+        ("social_connections","last_error","TEXT"),
     ]:
         cols=[r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
         if col not in cols:
@@ -241,9 +255,13 @@ def dialer_test():
 @nisha_backend_bp.route("/api/backend/health")
 def health():
     init_db()
-    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 4,
+    cfg = _social_config()
+    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 5,
                     "database": "ready", "database_outside_project": True,
-                    "port": 7899, "setup_done": not _no_users()})
+                    "port": 7899, "setup_done": not _no_users(),
+                    "social_config": {
+                        "google_ready": bool(cfg["GOOGLE_CLIENT_ID"] and cfg["GOOGLE_CLIENT_SECRET"]),
+                        "meta_ready": bool(cfg["META_APP_ID"] and cfg["META_APP_SECRET"])}})
 
 
 @nisha_backend_bp.route("/api/backend/leads", methods=["GET", "POST"])
@@ -429,18 +447,355 @@ def bot_toggle(bot_id):
     return jsonify({"ok": True, "bot": {"id": bot_id, "is_on": new}})
 
 
-@nisha_backend_bp.route("/api/backend/social", methods=["GET", "POST"])
+# ============================================================
+# v5: SOCIAL CONNECT - asal OAuth (Google + Meta Graph API)
+# ------------------------------------------------------------
+# YouTube + Google Business = Google OAuth (developer console)
+# Facebook Page + Instagram = Meta Graph API OAuth
+# Config server par Bhuvanesh khud bharega (.env / env var,
+# ya local test mein social_config.py). Pack mein koi secret
+# nahi hai. Token database (/data, project ke bahar) mein
+# save hota hai, API/screen par kabhi nahi dikhta.
+# Config na ho ya Meta app restricted ho to screen par saaf
+# blocker aayega - jhootha Connected kabhi nahi dikhega.
+# ============================================================
+
+SOCIAL_PLATFORMS = ("facebook", "instagram", "youtube", "google_business")
+SOCIAL_NAMES = {"facebook": "Facebook Page", "instagram": "Instagram",
+                "youtube": "YouTube", "google_business": "Google Business"}
+GOOGLE_SCOPES = {
+    "youtube": ("openid email "
+                "https://www.googleapis.com/auth/youtube.upload "
+                "https://www.googleapis.com/auth/youtube.readonly"),
+    "google_business": ("openid email "
+                        "https://www.googleapis.com/auth/business.manage"),
+}
+META_SCOPES = {
+    "facebook": "pages_show_list,pages_read_engagement,pages_manage_posts",
+    "instagram": ("instagram_basic,instagram_content_publish,"
+                  "pages_show_list,pages_read_engagement"),
+}
+META_GRAPH_VERSION = "v21.0"
+
+
+def _social_config():
+    cfg = {}
+    try:
+        import social_config as _sc
+    except ImportError:
+        _sc = None
+    for key in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+                "META_APP_ID", "META_APP_SECRET", "PUBLIC_BASE_URL"):
+        cfg[key] = (os.environ.get(key)
+                    or (getattr(_sc, key, "") if _sc else "") or "").strip()
+    return cfg
+
+
+def _base_url(cfg=None):
+    cfg = cfg or _social_config()
+    if cfg["PUBLIC_BASE_URL"]:
+        return cfg["PUBLIC_BASE_URL"].rstrip("/")
+    proto = request.headers.get("X-Forwarded-Proto", request.scheme)
+    return f"{proto}://{request.host}"
+
+
+def _redirect_uri(provider, cfg=None):
+    return f"{_base_url(cfg)}/social/callback/{provider}"
+
+
+def _platform_provider(platform):
+    return "google" if platform in GOOGLE_SCOPES else "meta"
+
+
+def _missing_config(platform, cfg):
+    if _platform_provider(platform) == "google":
+        keys = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
+    else:
+        keys = ("META_APP_ID", "META_APP_SECRET")
+    return [k for k in keys if not cfg[k]]
+
+
+def _social_public_row(row, cfg):
+    platform = row["platform"]
+    return {
+        "platform": platform,
+        "name": SOCIAL_NAMES.get(platform, platform),
+        "connected": bool(row["connected"]),
+        "handle": row["handle"] or "",
+        "account_id": row["account_id"] or "",
+        "connected_at": row["connected_at"] or "",
+        "last_error": row["last_error"] or "",
+        "config_ready": not _missing_config(platform, cfg),
+        "missing_config": _missing_config(platform, cfg),
+        "redirect_uri": _redirect_uri(_platform_provider(platform), cfg),
+        "connect_url": f"/social/connect/{platform}",
+    }
+
+
+def _http_json(url, data=None, headers=None):
+    """POST (data dict) ya GET karke JSON lao. Error par saaf message."""
+    body = urllib.parse.urlencode(data).encode() if data else None
+    req = urllib.request.Request(url, data=body, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode(errors="replace")
+        try:
+            parsed = json.loads(raw)
+            err = parsed.get("error") or {}
+            if isinstance(err, dict):
+                msg = err.get("message") or err.get("error_description") or raw[:300]
+            else:
+                msg = parsed.get("error_description") or str(err)
+        except Exception:
+            msg = raw[:300]
+        raise RuntimeError(f"HTTP {e.code}: {msg}")
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"network error: {e.reason}")
+
+
+def _save_social(platform, connected, handle="", account_id="",
+                 access_token=None, refresh_token=None, expires_in=None,
+                 scopes="", error=""):
+    conn = db()
+    conn.execute(
+        "UPDATE social_connections SET connected=?, handle=?, account_id=?, "
+        "access_token=?, refresh_token=?, token_expires_at=?, scopes=?, "
+        "connected_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE connected_at END, "
+        "last_error=? WHERE platform=?",
+        (1 if connected else 0, handle, account_id, access_token,
+         refresh_token,
+         int(time.time()) + int(expires_in) if expires_in else None,
+         scopes, 1 if connected else 0, error, platform))
+    conn.commit(); conn.close()
+    log("social_connect" if connected else "social_error",
+        f"{platform} {handle or error}"[:200])
+
+
+def _blocker_page(platform, cfg):
+    missing = ", ".join(_missing_config(platform, cfg))
+    provider = _platform_provider(platform)
+    console = ("Google Cloud Console (APIs & Services > Credentials > "
+               "OAuth client > Authorized redirect URIs)"
+               if provider == "google" else
+               "Meta App Dashboard (Facebook Login > Settings > "
+               "Valid OAuth Redirect URIs)")
+    return (
+        "<!doctype html><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        "<body style='font-family:sans-serif;background:#FAF9F6;color:#2D3142;"
+        "max-width:640px;margin:40px auto;padding:20px;line-height:1.7'>"
+        f"<h2>{SOCIAL_NAMES[platform]} connect - ek step baaki hai</h2>"
+        "<p>Connect wala code taiyaar hai. Server par ye config abhi "
+        f"khali hai: <b>{missing}</b></p>"
+        "<p>Server ki <b>.env</b> file mein ye bharo (README v5 mein "
+        "step-by-step likha hai), phir container restart karo. "
+        "Secret group/chat mein mat bhejo.</p>"
+        f"<p>{console} mein ye redirect URL paste karo:</p>"
+        f"<p><code style='background:#fff;padding:8px;display:block;"
+        f"word-break:break-all'>{_redirect_uri(provider, cfg)}</code></p>"
+        "<p><a href='/control-panel'>&larr; CRM par wapas</a></p></body>")
+
+
+@nisha_backend_bp.route("/api/backend/social", methods=["GET"])
 @login_required
 def social():
+    cfg = _social_config()
     conn = db()
-    if request.method == "POST":
-        b = request.get_json(silent=True) or {}
-        conn.execute("UPDATE social_connections SET connected=?, handle=? WHERE platform=?",
-                     (int(bool(b.get("connected"))), b.get("handle", ""), b.get("platform", "")))
-        conn.commit()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM social_connections")]
+    rows = [_social_public_row(r, cfg) for r in conn.execute(
+        "SELECT * FROM social_connections ORDER BY platform")]
     conn.close()
+    order = {p: i for i, p in enumerate(SOCIAL_PLATFORMS)}
+    rows.sort(key=lambda r: order.get(r["platform"], 9))
     return jsonify({"ok": True, "social": rows})
+
+
+@nisha_backend_bp.route("/social/connect/<platform>")
+@login_required
+def social_connect(platform):
+    if platform not in SOCIAL_PLATFORMS:
+        return jsonify({"ok": False, "error": "unknown platform"}), 404
+    cfg = _social_config()
+    if _missing_config(platform, cfg):
+        return _blocker_page(platform, cfg), 200
+    state = secrets.token_urlsafe(24)
+    session["social_oauth_state"] = state
+    session["social_oauth_platform"] = platform
+    if _platform_provider(platform) == "google":
+        params = {
+            "client_id": cfg["GOOGLE_CLIENT_ID"],
+            "redirect_uri": _redirect_uri("google", cfg),
+            "response_type": "code",
+            "scope": GOOGLE_SCOPES[platform],
+            "access_type": "offline",
+            "prompt": "consent",
+            "state": state,
+        }
+        url = "https://accounts.google.com/o/oauth2/v2/auth?" + \
+            urllib.parse.urlencode(params)
+    else:
+        params = {
+            "client_id": cfg["META_APP_ID"],
+            "redirect_uri": _redirect_uri("meta", cfg),
+            "response_type": "code",
+            "scope": META_SCOPES[platform],
+            "state": state,
+        }
+        url = (f"https://www.facebook.com/{META_GRAPH_VERSION}/dialog/oauth?"
+               + urllib.parse.urlencode(params))
+    return redirect(url)
+
+
+def _finish_redirect(platform, ok, message):
+    key = "social_msg" if ok else "social_error"
+    return redirect("/control-panel?" + urllib.parse.urlencode(
+        {key: f"{SOCIAL_NAMES[platform]}: {message}"}))
+
+
+@nisha_backend_bp.route("/social/callback/google")
+@login_required
+def social_callback_google():
+    platform = session.pop("social_oauth_platform", "")
+    expected_state = session.pop("social_oauth_state", "")
+    if platform not in GOOGLE_SCOPES:
+        return redirect("/control-panel")
+    if request.args.get("error"):
+        msg = request.args.get("error_description") or request.args["error"]
+        _save_social(platform, False, error=f"Google ne mana kiya: {msg}")
+        return _finish_redirect(platform, False, f"connect nahi hua - {msg}")
+    if not expected_state or request.args.get("state") != expected_state:
+        _save_social(platform, False, error="state mismatch, dobara try karo")
+        return _finish_redirect(platform, False, "dobara Connect dabao")
+    cfg = _social_config()
+    try:
+        token = _http_json("https://oauth2.googleapis.com/token", data={
+            "code": request.args.get("code", ""),
+            "client_id": cfg["GOOGLE_CLIENT_ID"],
+            "client_secret": cfg["GOOGLE_CLIENT_SECRET"],
+            "redirect_uri": _redirect_uri("google", cfg),
+            "grant_type": "authorization_code",
+        })
+        access = token["access_token"]
+        auth = {"Authorization": f"Bearer {access}"}
+        handle, account_id = "", ""
+        if platform == "youtube":
+            info = _http_json(
+                "https://www.googleapis.com/youtube/v3/channels"
+                "?part=snippet&mine=true", headers=auth)
+            items = info.get("items") or []
+            if items:
+                account_id = items[0].get("id", "")
+                handle = (items[0].get("snippet") or {}).get("title", "")
+        else:
+            info = _http_json(
+                "https://mybusinessaccountmanagement.googleapis.com"
+                "/v1/accounts", headers=auth)
+            accounts = info.get("accounts") or []
+            if accounts:
+                account_id = accounts[0].get("name", "")
+                handle = accounts[0].get("accountName", "")
+        if not handle:
+            me = _http_json("https://openidconnect.googleapis.com"
+                            "/v1/userinfo", headers=auth)
+            handle = me.get("email", "")
+            account_id = account_id or me.get("sub", "")
+    except Exception as e:
+        _save_social(platform, False, error=str(e)[:300])
+        return _finish_redirect(platform, False, f"connect nahi hua - {e}")
+    _save_social(platform, True, handle=handle, account_id=account_id,
+                 access_token=access,
+                 refresh_token=token.get("refresh_token"),
+                 expires_in=token.get("expires_in"),
+                 scopes=GOOGLE_SCOPES[platform])
+    return _finish_redirect(platform, True, f"Connected - {handle}")
+
+
+@nisha_backend_bp.route("/social/callback/meta")
+@login_required
+def social_callback_meta():
+    platform = session.pop("social_oauth_platform", "")
+    expected_state = session.pop("social_oauth_state", "")
+    if platform not in META_SCOPES:
+        return redirect("/control-panel")
+    if request.args.get("error"):
+        msg = (request.args.get("error_description")
+               or request.args.get("error_message")
+               or request.args["error"])
+        _save_social(platform, False,
+                     error=f"Meta ne mana kiya: {msg} "
+                           "(app restricted ho to yahi aayega)")
+        return _finish_redirect(platform, False, f"connect nahi hua - {msg}")
+    if not expected_state or request.args.get("state") != expected_state:
+        _save_social(platform, False, error="state mismatch, dobara try karo")
+        return _finish_redirect(platform, False, "dobara Connect dabao")
+    cfg = _social_config()
+    graph = f"https://graph.facebook.com/{META_GRAPH_VERSION}"
+    try:
+        token = _http_json(graph + "/oauth/access_token?" + urllib.parse.urlencode({
+            "client_id": cfg["META_APP_ID"],
+            "client_secret": cfg["META_APP_SECRET"],
+            "redirect_uri": _redirect_uri("meta", cfg),
+            "code": request.args.get("code", ""),
+        }))
+        # Long-lived token (lagbhag 60 din) lene ki koshish
+        try:
+            long_token = _http_json(graph + "/oauth/access_token?" +
+                                    urllib.parse.urlencode({
+                "grant_type": "fb_exchange_token",
+                "client_id": cfg["META_APP_ID"],
+                "client_secret": cfg["META_APP_SECRET"],
+                "fb_exchange_token": token["access_token"],
+            }))
+            if long_token.get("access_token"):
+                token = long_token
+        except Exception:
+            pass
+        user_token = token["access_token"]
+        pages = _http_json(graph + "/me/accounts?" + urllib.parse.urlencode({
+            "fields": "id,name,access_token,instagram_business_account{id,username}",
+            "access_token": user_token,
+        })).get("data") or []
+        if not pages:
+            raise RuntimeError("is login se koi Facebook Page nahi mila - "
+                               "Page admin wale account se connect karo")
+        if platform == "facebook":
+            page = pages[0]
+            _save_social(platform, True, handle=page.get("name", ""),
+                         account_id=page.get("id", ""),
+                         access_token=page.get("access_token") or user_token,
+                         expires_in=token.get("expires_in"),
+                         scopes=META_SCOPES[platform])
+            return _finish_redirect(platform, True,
+                                    f"Connected - {page.get('name', '')}")
+        ig_page = next((p for p in pages
+                        if p.get("instagram_business_account")), None)
+        if not ig_page:
+            raise RuntimeError("Page se Instagram Business account linked "
+                               "nahi mila - pehle Instagram app/Page "
+                               "settings mein link karo")
+        ig = ig_page["instagram_business_account"]
+        _save_social(platform, True, handle=ig.get("username", ""),
+                     account_id=ig.get("id", ""),
+                     access_token=ig_page.get("access_token") or user_token,
+                     expires_in=token.get("expires_in"),
+                     scopes=META_SCOPES[platform])
+        return _finish_redirect(platform, True,
+                                f"Connected - @{ig.get('username', '')}")
+    except Exception as e:
+        _save_social(platform, False, error=str(e)[:300])
+        return _finish_redirect(platform, False, f"connect nahi hua - {e}")
+
+
+@nisha_backend_bp.route("/api/backend/social/<platform>/disconnect",
+                        methods=["POST"])
+@login_required
+def social_disconnect(platform):
+    if platform not in SOCIAL_PLATFORMS:
+        return jsonify({"ok": False, "error": "unknown platform"}), 404
+    _save_social(platform, False)
+    log("social_disconnect", platform)
+    return jsonify({"ok": True, "platform": platform, "connected": False})
 
 
 @nisha_backend_bp.route("/api/backend/inventory/<int:inv_id>", methods=["PATCH", "DELETE"])

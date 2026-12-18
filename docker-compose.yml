@@ -1,8 +1,12 @@
-# Nisha Homes Backend Pack v5 - Docker Compose
+# Nisha Homes Backend Pack v6 - Docker Compose
 # Chalana:   docker compose up -d --build
 # Update:    git pull && docker compose up -d --build
 # Data project folder ke BAHAR ../nisha-homes-data mein rahega,
 # isliye git pull / rebuild par database delete nahi hogi.
+# v6 FIX: v5 mein Google/Meta wali lines galti se volumes ke
+# neeche chali gayi thi, isliye .env ki values container tak
+# pahunchi hi nahi aur config khali dikha. v6 mein ye lines
+# environment ke neeche hain + env_file bhi joda hai.
 services:
   nisha-homes-backend:
     build: .
@@ -10,14 +14,16 @@ services:
     restart: unless-stopped
     ports:
       - "7899:7899"
+    env_file:
+      - path: .env
+        required: false
     environment:
       NISHA_DATA_DIR: /data
       PORT: "7899"
-    volumes:
-      - ../nisha-homes-data:/data
-      # v5 social connect - values server ki .env file se aayengi
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    volumes:
+      - ../nisha-homes-data:/data

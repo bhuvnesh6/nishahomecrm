@@ -1,3 +1,38 @@
+NISHA HOMES - BACKEND PACK v6 (.env config fix)
+================================================
+Bhuvanesh bhaiya, aap sahi pakde - galti hamari taraf thi.
+v5 ke docker-compose.yml mein Google/Meta wali lines galti
+se volumes ke neeche chali gayi thi, isliye aapki .env ki
+values container tak pahunchi hi nahi aur screen par
+"config abhi khali hai" aaya. Aapne .env sahi banayi thi.
+
+v6 mein do fix hain:
+1. docker-compose.yml mein saari config lines environment
+   ke neeche kar di + env_file: .env jod diya.
+2. Code ab .env file seedha bhi padhta hai - Docker env na
+   mile tab bhi config mil jayegi. Secret kahin print nahi hota.
+
+APPLY (sirf itna):
+        git pull   (ya v6 pack ki files project mein daalo)
+        docker compose up -d --build
+Aapki .env file waisi ki waisi rahegi, dobara banani nahi hai.
+Bas dhyaan: .env project folder mein ho, docker-compose.yml
+ke saath, aur lines is naam se hon (bina space, bina quote):
+        GOOGLE_CLIENT_ID=...
+        GOOGLE_CLIENT_SECRET=...
+        PUBLIC_BASE_URL=https://clonecrm.nishahomes.com
+
+CHECK:
+        curl http://localhost:7899/api/backend/health
+"version": 6 aur social_config mein "google_ready": true
+aana chahiye. Phir Social Media Studio mein YouTube par
+Connect dabao - "ek step baki / config khali" wala message
+nahi aana chahiye, seedha Google login khulega.
+Secret group/chat mein mat bhejo, mujhe bhi nahi.
+Jahan atko, bas woh line bhej do. Hal main dunga.
+
+--------------------------------------------------------
+
 NISHA HOMES - BACKEND PACK v5 (Social Connect functionality)
 =============================================================
 Bhuvanesh bhaiya, aapne bola tha next version mein account

@@ -256,7 +256,7 @@ def dialer_test():
 def health():
     init_db()
     cfg = _social_config()
-    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 5,
+    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 6,
                     "database": "ready", "database_outside_project": True,
                     "port": 7899, "setup_done": not _no_users(),
                     "social_config": {
@@ -478,15 +478,39 @@ META_SCOPES = {
 META_GRAPH_VERSION = "v21.0"
 
 
+def _read_dotenv():
+    # v6: .env file seedha code bhi padhega (project folder /
+    # current folder se), taaki Docker env na mile tab bhi
+    # config khali na dikhe. Values kahin print/log nahi hoti.
+    vals = {}
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, ".env"), os.path.join(os.getcwd(), ".env")):
+        try:
+            with open(path) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    k = k.strip().replace("export ", "")
+                    v = v.strip().strip("\"'").strip()
+                    if k and v:
+                        vals.setdefault(k, v)
+        except OSError:
+            pass
+    return vals
+
+
 def _social_config():
     cfg = {}
     try:
         import social_config as _sc
     except ImportError:
         _sc = None
+    dotenv = _read_dotenv()
     for key in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
                 "META_APP_ID", "META_APP_SECRET", "PUBLIC_BASE_URL"):
-        cfg[key] = (os.environ.get(key)
+        cfg[key] = (os.environ.get(key) or dotenv.get(key)
                     or (getattr(_sc, key, "") if _sc else "") or "").strip()
     return cfg
 
@@ -589,7 +613,7 @@ def _blocker_page(platform, cfg):
         f"<h2>{SOCIAL_NAMES[platform]} connect - ek step baaki hai</h2>"
         "<p>Connect wala code taiyaar hai. Server par ye config abhi "
         f"khali hai: <b>{missing}</b></p>"
-        "<p>Server ki <b>.env</b> file mein ye bharo (README v5 mein "
+        "<p>Server ki <b>.env</b> file mein ye bharo (README v6 mein "
         "step-by-step likha hai), phir container restart karo. "
         "Secret group/chat mein mat bhejo.</p>"
         f"<p>{console} mein ye redirect URL paste karo:</p>"

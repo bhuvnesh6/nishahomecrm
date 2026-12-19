@@ -256,7 +256,7 @@ def dialer_test():
 def health():
     init_db()
     cfg = _social_config()
-    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 6,
+    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 7,
                     "database": "ready", "database_outside_project": True,
                     "port": 7899, "setup_done": not _no_users(),
                     "social_config": {
@@ -479,9 +479,11 @@ META_GRAPH_VERSION = "v21.0"
 
 
 def _read_dotenv():
-    # v6: .env file seedha code bhi padhega (project folder /
-    # current folder se), taaki Docker env na mile tab bhi
-    # config khali na dikhe. Values kahin print/log nahi hoti.
+    # .env file seedha code bhi padhega - SIRF tab jab .env
+    # code ke saath wale folder mein ho (local run). Docker
+    # image mein .env COPY nahi hoti (.dockerignore), wahan
+    # config env_file/environment se hi aayegi. v6 README ka
+    # 'Docker env na mile tab bhi' wala daawa galat tha - v7 fix.
     vals = {}
     here = os.path.dirname(os.path.abspath(__file__))
     for path in (os.path.join(here, ".env"), os.path.join(os.getcwd(), ".env")):

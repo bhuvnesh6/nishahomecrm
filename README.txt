@@ -1,3 +1,31 @@
+NISHA HOMES - BACKEND PACK v7 (connect coding check fix, 19 Dec)
+================================================================
+Bhuvanesh bhaiya, coding dobara check ki. Do galti hamari mili:
+1. v6 docker-compose mein environment wali ${...:-} lines
+   env_file ki sahi value ko khali se daba sakti thi.
+   v7 mein woh lines hata di - config sirf .env (env_file) se.
+2. v6 README mein likha tha code .env seedha padh lega Docker
+   mein bhi - galat tha, .env image mein jaati hi nahi.
+   Docker mein config env_file se hi aayegi.
+
+APPLY (sirf itna):
+        v7 ki docker-compose.yml + nisha_backend.py project
+        mein daalo (.env waisi ki waisi, chhedo mat)
+        docker compose up -d --build
+CHECK:
+        curl http://localhost:7899/api/backend/health
+"version": 7 aur "google_ready": true aana chahiye.
+google_ready false aaye to .env docker-compose.yml ke saath
+wale folder mein hai ya nahi, bas ye check karo.
+Phir YouTube Connect dabao. Google par error aaye to error
+ka screenshot bhej do - redirect_uri_mismatch aaye to Google
+Console mein ye exact line honi chahiye:
+        https://clonecrm.nishahomes.com/social/callback/google
+Secret group/chat mein mat bhejo, mujhe bhi nahi.
+
+----------------------------------------------------------------
+Purani v6/v5 jaankari neeche hai (reference ke liye):
+----------------------------------------------------------------
 NISHA HOMES - BACKEND PACK v6 (.env config fix)
 ================================================
 Bhuvanesh bhaiya, aap sahi pakde - galti hamari taraf thi.

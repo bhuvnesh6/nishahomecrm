@@ -123,9 +123,9 @@ function leadById(id){return state.leads.filter(function(l){return l.id===id})[0
 <script>
 function leadCard(l){
  var phone=l.phone||'';
- var callBtn=phone?'<a class="act-call" href="tel:+91'+phone+'">📞 Call</a>'
+ var callBtn=phone?'<a class="act-call" data-track="call" data-id="'+l.id+'" href="tel:+91'+phone+'">📞 Call</a>'
    :'<button class="act-call" data-act="nomasked">📞 Call</button>';
- var waBtn=phone?'<a class="act-wa" target="_blank" rel="noopener" href="https://wa.me/91'+phone+'">WA</a>'
+ var waBtn=phone?'<a class="act-wa" data-track="whatsapp" data-id="'+l.id+'" target="_blank" rel="noopener" href="https://wa.me/91'+phone+'">WA</a>'
    :'<button class="act-wa" data-act="nomasked">WA</button>';
  return '<div class="leadcard" data-lead="'+l.id+'">'
  +'<div class="leadhead"><div class="avatar">'+esc(initials(l.name))+'</div><div><div class="nm">'+esc(l.name||'No name')+'</div>'
@@ -236,16 +236,21 @@ function secAiAgent(){
  +'<div class="statgrid"><div class="stat"><small>CALLS TODAY</small><b>0</b></div><div class="stat"><small>IN QUEUE</small><b>'+(state.counts.unassigned||0)+'</b></div></div>';
 }
 function secTeam(){
- var members=[['Subhash','Admin / Owner account'],['Pooja','Employee · Caller'],['Meenu','Employee · Caller']];
- return head('Nisha Homes · Team','Team Members','Manage employees, partners and quick contact')
+ var emps=state.employees||[];
+ var cards=emps.length?emps.map(function(m){
+   return '<div class="teamcard"><div class="nm" style="font-weight:800;font-size:18px">'+esc(m.name)+'</div>'
+   +'<div style="color:#9aa3bd">'+esc(m.role)+' · '+(m.active?'● Active':'○ Band')+' · ID: '+esc(m.username)+'</div>'
+   +'<div style="color:#9aa3bd">Permission: '+esc((m.permissions||[]).join(', ')||'—')+'</div>'
+   +'<div style="color:#9aa3bd">Round-robin: '+(m.in_round_robin?'ON':'OFF')+' · Saari leads: '+(m.can_see_all_leads?'Haan':'Sirf assigned')+' · Duplicate exclude: '+(m.duplicate_excluded?'Haan':'Nahi')+'</div>'
+   +'<button class="btn" data-act="emp-rr" data-id="'+m.id+'" data-v="'+(m.in_round_robin?0:1)+'">Round-robin '+(m.in_round_robin?'OFF':'ON')+' karo</button>'
+   +'<button class="btn" data-act="emp-seeall" data-id="'+m.id+'" data-v="'+(m.can_see_all_leads?0:1)+'">Saari leads '+(m.can_see_all_leads?'band':'chalu')+' karo</button>'
+   +'<button class="btn" data-act="emp-dup" data-id="'+m.id+'" data-v="'+(m.duplicate_excluded?0:1)+'">Duplicate exclude '+(m.duplicate_excluded?'band':'chalu')+' karo</button>'
+   +'<button class="btn" data-act="emp-reset" data-id="'+m.id+'">Password reset</button></div>';
+ }).join(''):'<div class="empty">Employee list sirf admin ko dikhti hai.</div>';
+ return head('Nisha Homes · Team','Team Members','Admin employee add kare, permission set kare, round-robin chune')
  +'<div class="pills"><button class="btn coral" data-act="add-member">⊕ Add Team Member</button></div>'
- +'<div class="grid2">'+members.map(function(m){
-   return '<div class="teamcard"><div class="nm" style="font-weight:800;font-size:18px">'+m[0]+'</div>'
-   +'<div style="color:#9aa3bd">'+m[1]+' · ● Active</div>'
-   +'<a class="btn green" href="/dialer-test">Call</a><a class="btn green" href="/dialer-test">WhatsApp</a>'
-   +'<button class="btn" data-act="member-menu" data-name="'+m[0]+'">⋮</button></div>';
- }).join('')+'</div>'
- +'<div class="note"><b>Password rule:</b> plain password kahin nahi dikhega. Reset karne par naya temporary password ek baar banta hai.</div>';
+ +'<div class="grid2">'+cards+'</div>'
+ +'<div class="note"><b>Password rule:</b> naya password sirf ek baar dikhega, note kar lo. Database mein hash save hota hai.</div>';
 }
 function secSocial(){
  var names={facebook:'Facebook Page',instagram:'Instagram',youtube:'YouTube',google_business:'Google Business'};
@@ -412,12 +417,12 @@ function refresh(){
  return Promise.all([
   api('/api/backend/counts'),api('/api/backend/leads'),api('/api/backend/inventory'),
   api('/api/backend/bots'),api('/api/backend/social'),api('/api/backend/settings'),
-  api('/api/backend/activity'),api('/api/backend/site-visits')
+  api('/api/backend/activity'),api('/api/backend/site-visits'),api('/api/backend/employees')
  ]).then(function(r){
   state.counts=r[0].body.counts||{};state.leads=r[1].body.leads||[];
   state.inventory=r[2].body.inventory||[];state.bots=r[3].body.bots||[];
   state.social=r[4].body.social||[];state.settings=r[5].body.settings||{};
-  state.activity=r[6].body.activity||[];state.visits=r[7].body.site_visits||[];
+  state.activity=r[6].body.activity||[];state.visits=r[7].body.site_visits||[];state.employees=(r[8]&&r[8].body.employees)||[];
   render();
  });
 }
@@ -432,7 +437,37 @@ document.addEventListener('click',function(e){
  var act=b.dataset.act;
  var card=e.target.closest('[data-lead]'); var lead=card?leadById(+card.dataset.lead):null;
  var invCard=e.target.closest('[data-inv]');
- if(act==='add-lead')addLeadSheet();
+ var track=e.target.closest('[data-track]');
+ if(track){api('/api/backend/leads/'+track.dataset.id+'/action',{method:'POST',body:JSON.stringify({action:track.dataset.track})});}
+ if(act==='add-member'){
+   openSheet('<h2>Add Team Member</h2>'+field('m_name','Employee ka naam','')
+   +'<label><input type="checkbox" id="m_rr"> Round-robin mein rakho</label>'
+   +'<label><input type="checkbox" id="m_seeall"> Saari leads dekh sake (warna sirf assigned)</label>'
+   +'<label><input type="checkbox" id="m_dup"> Duplicate rule exclude</label>'
+   +'<p>Permission: Call, WhatsApp, Log, Site Visit, Status — sab chalu milegi, baad mein badal sakte ho.</p>'
+   +'<button class="go" data-act="save-member">Employee banao (ID/password generate hoga)</button>');
+ }
+ else if(act==='save-member'){
+   api('/api/backend/employees',{method:'POST',body:JSON.stringify({name:$('m_name').value,
+     in_round_robin:$('m_rr').checked,can_see_all_leads:$('m_seeall').checked,
+     duplicate_excluded:$('m_dup').checked})}).then(function(r){
+     if(r.body.ok){var e2=r.body.employee;
+       infoSheet('Employee ban gaya','<b>'+esc(e2.name)+'</b><br>ID: '+esc(e2.username)
+       +'<br>Password: '+esc(e2.password)+'<br><br>Ye password sirf abhi dikh raha hai, note karke employee ko de do.');
+       refresh();}
+     else toast(r.body.error||'Employee nahi bana');});
+ }
+ else if(act==='emp-rr'||act==='emp-seeall'||act==='emp-dup'){
+   var key=act==='emp-rr'?'in_round_robin':(act==='emp-seeall'?'can_see_all_leads':'duplicate_excluded');
+   var body={};body[key]=b.dataset.v==='1';
+   api('/api/backend/employees/'+b.dataset.id,{method:'PATCH',body:JSON.stringify(body)})
+   .then(function(r){if(r.body.ok){toast('Save ho gaya ✓');refresh()}else toast(r.body.error||'Save nahi hua')});
+ }
+ else if(act==='emp-reset'){
+   api('/api/backend/employees/'+b.dataset.id,{method:'PATCH',body:JSON.stringify({reset_password:true})})
+   .then(function(r){if(r.body.ok)infoSheet('Naya password','Password: '+esc(r.body.password)+'<br>Sirf abhi dikh raha hai, note kar lo.');refresh();});
+ }
+ else if(act==='add-lead')addLeadSheet();
  else if(act==='nomasked')toast('Number masked hai — poora number live CRM mein hi dial hoga. Dialer test ke liye Dialer Test kholo.');
  else if(act==='copy'&&lead){var t='+91'+lead.phone;
    if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){toast('Number copy ho gaya: '+t)});

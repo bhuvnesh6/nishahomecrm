@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>AI Calls</title><style>body{font-family:system-ui;margin:16px;background:#FAF9F6;color:#2D3142}input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px}button{background:#EF8354;color:#fff;border:0;font-weight:700}.card{background:#fff;padding:14px;border-radius:14px;margin:10px 0}</style></head><body>
+<h2>AI Calls</h2><p><b>Safety lock:</b> AI call sirf admin, sirf Aditya ke bataye test lead par chalegi. Asli lead par apne aap kabhi nahi.</p>
+<input id=phone placeholder='Test number (10 digit)' inputmode=numeric>
+<label><input type=checkbox id=confirm style=width:auto> Ye test lead hai, Aditya ne bola hai</label>
+<button onclick=start()>Test AI Call chalao</button><div id=msg></div><div id=list></div>
+<script>
+async function load(){let j=await(await fetch('/api/backend/ai-calls')).json();
+list.innerHTML=(j.data||[]).map(x=>'<div class=card>Call #'+x.id+' ...'+x.phone_last4+'<br>Status: '+x.status+(x.error?'<br>'+x.error:'')+'<br><button onclick=result('+x.id+')>Result dekho</button><pre>'+(x.result||'')+'</pre></div>').join('');}
+async function start(){let j=await(await fetch('/api/backend/ai-calls',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone.value,confirm_test_lead:document.getElementById('confirm').checked})})).json();msg.textContent=j.ok?'Call start ho gayi.':'Error: '+j.error;load();}
+async function result(id){let j=await(await fetch('/api/backend/ai-calls/'+id+'/result')).json();msg.textContent=j.ok?'Result aa gaya.':'Error: '+j.error;load();}
+load();</script></body></html>

@@ -278,9 +278,9 @@ def dialer_test():
 def health():
     init_db()
     cfg = _social_config()
-    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 9,
+    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 12,
                     "database": "ready", "database_outside_project": True,
-                    "port": 7899, "setup_done": not _no_users(), "watchdog_configured": bool(os.environ.get("NISHA_WATCHDOG_KEY")), "data_label": _setting("data_label",""),
+                    "port": 7899, "setup_done": not _no_users(), "watchdog_configured": bool(os.environ.get("NISHA_WATCHDOG_KEY")), "publish_configured": bool(os.environ.get("NISHA_PUBLISH_KEY") or os.environ.get("NISHA_WATCHDOG_KEY")), "wirebase_configured": _wirebase_configured(), "wirebase_base": _wirebase_base(), "data_label": _setting("data_label",""),
                     "social_config": {
                         "google_ready": bool(cfg["GOOGLE_CLIENT_ID"] and cfg["GOOGLE_CLIENT_SECRET"]),
                         "meta_ready": bool(cfg["META_APP_ID"] and cfg["META_APP_SECRET"])}})
@@ -1517,3 +1517,592 @@ def sync_status():
     conn.close()
     return jsonify({"ok": True, "watchdog_configured": bool(os.environ.get("NISHA_WATCHDOG_KEY")),
                     "data_label": _setting("data_label", ""), "last_sync": _setting("watchdog_last_sync", ""), "counts": c})
+
+# ============================================================
+# v10 (22 Dec 2026): Publish + AI Calling API (Bhuvanesh doc)
+# POST /api/publish/youtube, /api/publish/gmb,
+# POST /api/publish/ai-call, GET /api/publish/ai-call/result
+# Base: crm.nishahomes.com, header X-API-Key.
+# Key SIRF server .env mein NISHA_PUBLISH_KEY se aayegi
+# (na ho to NISHA_WATCHDOG_KEY bhi chalegi agar wahi key hai).
+# Key code/pack/group/chat mein kabhi nahi, print nahi hoti.
+# SAFETY: AI call asli lead par apne aap KABHI nahi chalegi.
+# Sirf admin, aur confirm_test_lead=true likhne par hi chalegi
+# (Aditya ke bataye test lead par). Masked number par block.
+# Publish bhi pehle queue mein jayega, admin approve kare tab
+# hi bahar jayega - galti se post nahi hoga.
+# ============================================================
+
+PUBLISH_DEFAULT_BASE = "https://crm.nishahomes.com"
+
+def _publish_tables(conn):
+    conn.executescript("""
+    CREATE TABLE IF NOT EXISTS publish_queue(
+      id INTEGER PRIMARY KEY, platform TEXT NOT NULL, title TEXT,
+      description TEXT, media_url TEXT, payload TEXT,
+      status TEXT DEFAULT 'queued', remote_id TEXT, remote_response TEXT,
+      error TEXT, created_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      sent_at TEXT);
+    CREATE TABLE IF NOT EXISTS ai_calls(
+      id INTEGER PRIMARY KEY, lead_id INTEGER, phone_last4 TEXT,
+      status TEXT DEFAULT 'queued', remote_id TEXT, result TEXT,
+      error TEXT, is_test INTEGER DEFAULT 1, created_by TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT);
+    """)
+
+def _publish_key():
+    return (os.environ.get("NISHA_PUBLISH_KEY") or os.environ.get("NISHA_WATCHDOG_KEY") or "").strip()
+
+def _publish_call(path, method="POST", body=None, params=None):
+    key = _publish_key()
+    if not key:
+        raise RuntimeError("NISHA_PUBLISH_KEY .env mein nahi hai - server par bharo, group/chat mein mat bhejo")
+    base = (os.environ.get("NISHA_PUBLISH_BASE") or PUBLISH_DEFAULT_BASE).strip().rstrip("/")
+    url = base + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Content-Type": "application/json", "X-API-Key": key,
+        "User-Agent": "Mozilla/5.0 (compatible; NishaHomesCloneCRM/10)"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            raw = resp.read().decode() or "{}"
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Publish API HTTP {e.code}: " + e.read().decode(errors="ignore")[:200])
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Publish API network error: {e.reason}")
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {"raw": raw[:500]}
+
+def _remote_id(payload):
+    if isinstance(payload, dict):
+        for k in ("id", "remote_id", "call_id", "video_id", "post_id"):
+            if payload.get(k): return str(payload[k])
+        d = payload.get("data")
+        if isinstance(d, dict): return _remote_id(d)
+    return ""
+
+@nisha_backend_bp.route("/publish-queue")
+@login_required
+def publish_queue_page():
+    return render_template("publish_queue.html")
+
+@nisha_backend_bp.route("/ai-calls")
+@login_required
+def ai_calls_page():
+    return render_template("ai_calls.html")
+
+@nisha_backend_bp.route("/api/backend/publish/queue", methods=["GET", "POST"])
+@login_required
+def publish_queue():
+    init_db(); conn = db(); _publish_tables(conn)
+    if request.method == "POST":
+        b = request.get_json(silent=True) or {}
+        platform = (b.get("platform") or "").strip().lower()
+        if platform not in ("youtube", "gmb"):
+            conn.close(); return jsonify({"ok": False, "error": "platform youtube ya gmb hona chahiye"}), 400
+        if not (b.get("title") or b.get("description")):
+            conn.close(); return jsonify({"ok": False, "error": "title ya description chahiye"}), 400
+        cur = conn.execute(
+            "INSERT INTO publish_queue(platform,title,description,media_url,payload,created_by) VALUES(?,?,?,?,?,?)",
+            (platform, b.get("title") or "", b.get("description") or "",
+             b.get("media_url") or b.get("video_url") or "",
+             json.dumps(b.get("payload") or {}), session.get("backend_user", "")))
+        conn.commit(); qid = cur.lastrowid; conn.close()
+        log("publish_queued", f"{platform} #{qid}")
+        return jsonify({"ok": True, "id": qid, "status": "queued",
+                        "note": "Queue mein hai. Admin approve karega tab hi post hoga."})
+    rows = conn.execute("SELECT * FROM publish_queue ORDER BY id DESC LIMIT 200").fetchall()
+    conn.close()
+    return jsonify({"ok": True, "publish_configured": bool(_publish_key()),
+                    "data": [dict(r) for r in rows]})
+
+@nisha_backend_bp.route("/api/backend/publish/queue/<int:qid>/send", methods=["POST"])
+@admin_required
+def publish_send(qid):
+    init_db(); conn = db(); _publish_tables(conn)
+    row = conn.execute("SELECT * FROM publish_queue WHERE id=?", (qid,)).fetchone()
+    if not row:
+        conn.close(); return jsonify({"ok": False, "error": "queue item nahi mila"}), 404
+    if row["status"] == "sent":
+        conn.close(); return jsonify({"ok": False, "error": "ye pehle hi bhej diya gaya hai, dobara nahi"}), 409
+    body = {"title": row["title"], "description": row["description"]}
+    if row["media_url"]:
+        body["media_url"] = row["media_url"]; body["video_url"] = row["media_url"]
+    try:
+        extra = json.loads(row["payload"] or "{}")
+        if isinstance(extra, dict): body.update(extra)
+    except Exception:
+        pass
+    path = "/api/publish/youtube" if row["platform"] == "youtube" else "/api/publish/gmb"
+    try:
+        resp = _publish_call(path, "POST", body)
+    except RuntimeError as e:
+        conn.execute("UPDATE publish_queue SET status='failed',error=? WHERE id=?", (str(e)[:300], qid))
+        conn.commit(); conn.close()
+        return jsonify({"ok": False, "error": str(e)}), 400
+    conn.execute("UPDATE publish_queue SET status='sent',remote_id=?,remote_response=?,error='',sent_at=CURRENT_TIMESTAMP WHERE id=?",
+                 (_remote_id(resp), json.dumps(resp)[:1000], qid))
+    conn.commit(); conn.close()
+    log("publish_sent", f"{row['platform']} #{qid}")
+    return jsonify({"ok": True, "id": qid, "status": "sent", "remote_id": _remote_id(resp), "response": resp})
+
+@nisha_backend_bp.route("/api/backend/publish/queue/<int:qid>", methods=["DELETE"])
+@admin_required
+def publish_delete(qid):
+    conn = db(); _publish_tables(conn)
+    conn.execute("DELETE FROM publish_queue WHERE id=? AND status!='sent'", (qid,))
+    conn.commit(); conn.close()
+    return jsonify({"ok": True})
+
+@nisha_backend_bp.route("/api/backend/ai-calls", methods=["GET", "POST"])
+@login_required
+def ai_calls():
+    init_db(); conn = db(); _publish_tables(conn)
+    if request.method == "GET":
+        rows = conn.execute("SELECT * FROM ai_calls ORDER BY id DESC LIMIT 200").fetchall()
+        conn.close()
+        return jsonify({"ok": True, "publish_configured": bool(_publish_key()),
+                        "data": [dict(r) for r in rows]})
+    # POST: AI call start - sirf admin + test lead confirm par
+    user = _current_user(conn)
+    if not user or user["role"] != "admin":
+        conn.close(); return jsonify({"ok": False, "error": "AI call sirf admin chala sakta hai"}), 403
+    b = request.get_json(silent=True) or {}
+    if b.get("confirm_test_lead") is not True:
+        conn.close()
+        return jsonify({"ok": False, "error": "Safety lock: asli lead par AI call nahi chalegi. "
+                        "Sirf Aditya ke bataye test lead par confirm_test_lead=true ke saath chalegi."}), 400
+    lead_id = b.get("lead_id")
+    phone = re.sub(r"\D", "", str(b.get("phone") or ""))
+    if lead_id and not phone:
+        lead = conn.execute("SELECT phone,phone_masked FROM leads WHERE id=?", (lead_id,)).fetchone()
+        if not lead:
+            conn.close(); return jsonify({"ok": False, "error": "lead nahi mili"}), 404
+        phone = re.sub(r"\D", "", lead["phone"] or "")
+        if len(phone) != 10 and lead["phone_masked"]:
+            conn.close()
+            return jsonify({"ok": False, "error": "Is lead ka number masked hai, AI call nahi chal sakti. Poora number wala test lead do."}), 400
+    if phone.startswith("91") and len(phone) == 12: phone = phone[2:]
+    if len(phone) != 10:
+        conn.close(); return jsonify({"ok": False, "error": "10 digit ka poora test number chahiye"}), 400
+    cur = conn.execute("INSERT INTO ai_calls(lead_id,phone_last4,is_test,created_by) VALUES(?,?,1,?)",
+                       (lead_id, phone[-4:], session.get("backend_user", "")))
+    call_id = cur.lastrowid; conn.commit()
+    body = {"phone": phone, "lead_id": lead_id, "is_test": True}
+    if b.get("script"): body["script"] = b["script"]
+    if b.get("payload") and isinstance(b["payload"], dict): body.update(b["payload"])
+    try:
+        resp = _publish_call("/api/publish/ai-call", "POST", body)
+    except RuntimeError as e:
+        conn.execute("UPDATE ai_calls SET status='failed',error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                     (str(e)[:300], call_id)); conn.commit(); conn.close()
+        return jsonify({"ok": False, "id": call_id, "error": str(e)}), 400
+    conn.execute("UPDATE ai_calls SET status='started',remote_id=?,result=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                 (_remote_id(resp), json.dumps(resp)[:1000], call_id))
+    conn.commit(); conn.close()
+    log("ai_call_started", f"test call #{call_id} last4 {phone[-4:]}")
+    return jsonify({"ok": True, "id": call_id, "status": "started",
+                    "remote_id": _remote_id(resp), "response": resp})
+
+@nisha_backend_bp.route("/api/backend/ai-calls/<int:call_id>/result")
+@login_required
+def ai_call_result(call_id):
+    init_db(); conn = db(); _publish_tables(conn)
+    row = conn.execute("SELECT * FROM ai_calls WHERE id=?", (call_id,)).fetchone()
+    if not row:
+        conn.close(); return jsonify({"ok": False, "error": "call nahi mili"}), 404
+    params = {}
+    if row["remote_id"]: params["id"] = row["remote_id"]
+    if row["lead_id"]: params["lead_id"] = row["lead_id"]
+    try:
+        resp = _publish_call("/api/publish/ai-call/result", "GET", params=params)
+    except RuntimeError as e:
+        conn.close(); return jsonify({"ok": False, "error": str(e)}), 400
+    status = ""
+    if isinstance(resp, dict):
+        status = str(resp.get("status") or (resp.get("data") or {}).get("status") or "")
+    conn.execute("UPDATE ai_calls SET result=?,status=CASE WHEN ?<>'' THEN ? ELSE status END,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                 (json.dumps(resp)[:2000], status, status, call_id))
+    conn.commit()
+    row = conn.execute("SELECT * FROM ai_calls WHERE id=?", (call_id,)).fetchone()
+    conn.close()
+    return jsonify({"ok": True, "call": dict(row), "result": resp})
+
+
+# ============================================================
+# v11 (22 Dec 2026): Wirebase WhatsApp Tracking (Bhuvanesh doc
+# msg 463-466) - team/admin ke liye: kaun connected hai,
+# QR scan se number connect, incoming/outgoing tracking,
+# admin ko sent/received count.
+# v12 FINAL: Bhuvanesh ne live base diya (22 Dec msg 473):
+# https://wirebaseapi.sanjivanitechno.info/ - ye DEFAULT hai,
+# .env mein NISHA_WIREBASE_BASE se badal sakte ho.
+# Secret SIRF server .env mein NISHA_WIREBASE_KEY se aayega.
+# Key code/pack/group/chat mein kabhi nahi, print
+# nahi hoti, health mein sirf true/false.
+# SAFETY: Is version mein WhatsApp message BHEJNE ka koi
+# button/route hi nahi hai - sirf tracking, status, QR.
+# Number screen/cache mein sirf last-4 dikhta hai.
+# Remote path doc se confirm nahi, isliye .env se badal
+# sakte ho: NISHA_WIREBASE_SESSIONS_PATH / _QR_PATH /
+# _MESSAGES_PATH / _STATS_PATH (default neeche diye hain).
+# ============================================================
+
+WIREBASE_DEFAULT_BASE = "https://wirebaseapi.sanjivanitechno.info"
+
+def _wirebase_base():
+    return (os.environ.get("NISHA_WIREBASE_BASE") or WIREBASE_DEFAULT_BASE).strip().rstrip("/")
+
+def _wirebase_key():
+    return (os.environ.get("NISHA_WIREBASE_KEY") or "").strip()
+
+def _wirebase_configured():
+    base = _wirebase_base()
+    return bool(base and _wirebase_key()
+                and "your-domain.com" not in base
+                and (base.startswith("https://") or base.startswith("http://")))
+
+def _wirebase_path(env_name, default):
+    p = (os.environ.get(env_name) or default).strip()
+    return p if p.startswith("/") else default
+
+def _wirebase_call(path, method="GET", body=None, params=None):
+    base = _wirebase_base()
+    if not base or "your-domain.com" in base:
+        raise RuntimeError("NISHA_WIREBASE_BASE placeholder hai - "
+                           ".env se hata do (live default chalega) ya "
+                           "asal base server par bharo")
+    if not _wirebase_key():
+        raise RuntimeError("NISHA_WIREBASE_KEY .env mein nahi hai - "
+                           "server par bharo, group/chat mein mat bhejo")
+    url = base + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Content-Type": "application/json", "X-API-Key": _wirebase_key(),
+        "Authorization": "Bearer " + _wirebase_key(),
+        "User-Agent": "Mozilla/5.0 (compatible; NishaHomesCloneCRM/12)"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read().decode() or "{}"
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Wirebase API HTTP {e.code}: "
+                           + e.read().decode(errors="ignore")[:200])
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Wirebase API network error: {e.reason}")
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {"raw": raw[:500]}
+
+def _wa_tables(conn):
+    conn.executescript("""
+    CREATE TABLE IF NOT EXISTS wa_sessions(
+      session_id TEXT PRIMARY KEY, name TEXT, phone_last4 TEXT,
+      status TEXT DEFAULT 'unknown', connected INTEGER DEFAULT 0,
+      sent_count INTEGER DEFAULT 0, received_count INTEGER DEFAULT 0,
+      last_seen TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS wa_messages(
+      id INTEGER PRIMARY KEY, remote_id TEXT UNIQUE, session_id TEXT,
+      direction TEXT, peer_last4 TEXT, body TEXT, status TEXT,
+      msg_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    """)
+
+def _wa_list(payload, *keys):
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        for k in keys:
+            if isinstance(payload.get(k), list):
+                return payload[k]
+        d = payload.get("data")
+        if isinstance(d, list):
+            return d
+        if isinstance(d, dict):
+            return _wa_list(d, *keys)
+    return []
+
+def _wa_first(d, *keys, default=""):
+    if isinstance(d, dict):
+        for k in keys:
+            if d.get(k) not in (None, ""):
+                return d[k]
+        inner = d.get("data")
+        if isinstance(inner, dict):
+            return _wa_first(inner, *keys, default=default)
+    return default
+
+def _wa_last4(raw):
+    digits = re.sub(r"\D", "", str(raw or ""))
+    return digits[-4:] if len(digits) >= 4 else ""
+
+def _wa_int(raw):
+    try:
+        return int(float(raw))
+    except Exception:
+        return 0
+
+def _wa_norm_session(s):
+    if not isinstance(s, dict):
+        s = {"id": str(s)}
+    sid = str(_wa_first(s, "session_id", "sessionId", "id", "name", "phone",
+                        "number", default="session"))
+    status = str(_wa_first(s, "status", "state", "connection_status",
+                           "connectionStatus", default="unknown")).lower()
+    connected = _wa_first(s, "connected", "is_connected", "isConnected",
+                          "authenticated", default=None)
+    if connected is None:
+        connected = status in ("connected", "open", "ready", "authenticated",
+                               "online", "active")
+    else:
+        connected = bool(connected) and str(connected).lower() not in ("false", "0")
+    if connected and status == "unknown":
+        status = "connected"
+    return {
+        "session_id": sid,
+        "name": str(_wa_first(s, "name", "label", "display_name",
+                              "displayName", "employee", default=sid)),
+        "phone_last4": _wa_last4(_wa_first(s, "phone", "number", "phone_number",
+                                           "phoneNumber", "wid", default="")),
+        "status": status, "connected": 1 if connected else 0,
+        "sent_count": _wa_int(_wa_first(s, "sent_count", "sentCount", "sent",
+                                        "messages_sent", "messagesSent",
+                                        "outgoing", "outgoing_count", default=0)),
+        "received_count": _wa_int(_wa_first(s, "received_count", "receivedCount",
+                                            "received", "messages_received",
+                                            "messagesReceived", "incoming",
+                                            "incoming_count", default=0)),
+        "last_seen": str(_wa_first(s, "last_seen", "lastSeen", "updated_at",
+                                   "updatedAt", default="")),
+    }
+
+def _wa_norm_message(m):
+    if not isinstance(m, dict):
+        return None
+    direction = str(_wa_first(m, "direction", "type", default="")).lower()
+    from_me = _wa_first(m, "from_me", "fromMe", "is_from_me", "outgoing",
+                        default=None)
+    if direction in ("outgoing", "out", "sent", "send"):
+        direction = "outgoing"
+    elif direction in ("incoming", "in", "received", "receive"):
+        direction = "incoming"
+    elif from_me is not None:
+        direction = "outgoing" if (bool(from_me)
+                                   and str(from_me).lower() not in ("false", "0")) \
+            else "incoming"
+    else:
+        direction = "incoming"
+    peer = _wa_first(m, "peer", "chat_id", "chatId", "from", "to", "phone",
+                     "number", "remote_jid", "remoteJid", default="")
+    body = str(_wa_first(m, "body", "text", "message", "content",
+                         default=""))[:500]
+    msg_at = str(_wa_first(m, "timestamp", "msg_at", "created_at",
+                           "createdAt", "time", "date", default=""))
+    session_id = str(_wa_first(m, "session_id", "sessionId", "session",
+                               "account", default=""))
+    remote_id = str(_wa_first(m, "id", "message_id", "messageId",
+                              "remote_id", default=""))
+    if not remote_id:
+        remote_id = hashlib.sha256(
+            f"{session_id}|{direction}|{peer}|{msg_at}|{body}".encode()
+        ).hexdigest()
+    return {"remote_id": remote_id, "session_id": session_id,
+            "direction": direction, "peer_last4": _wa_last4(peer),
+            "body": body,
+            "status": str(_wa_first(m, "status", "ack", default="")),
+            "msg_at": msg_at}
+
+def _wa_cached(conn):
+    _wa_tables(conn)
+    sessions = [dict(r) for r in conn.execute(
+        "SELECT * FROM wa_sessions ORDER BY connected DESC, name").fetchall()]
+    messages = [dict(r) for r in conn.execute(
+        "SELECT session_id,direction,peer_last4,body,status,msg_at "
+        "FROM wa_messages ORDER BY id DESC LIMIT 100").fetchall()]
+    msg_sent = conn.execute(
+        "SELECT COUNT(*) c FROM wa_messages WHERE direction='outgoing'"
+    ).fetchone()["c"]
+    msg_recv = conn.execute(
+        "SELECT COUNT(*) c FROM wa_messages WHERE direction='incoming'"
+    ).fetchone()["c"]
+    sess_sent = sum(s["sent_count"] or 0 for s in sessions)
+    sess_recv = sum(s["received_count"] or 0 for s in sessions)
+    totals = {
+        "total_sessions": len(sessions),
+        "connected": sum(1 for s in sessions if s["connected"]),
+        "sent": sess_sent or msg_sent,
+        "received": sess_recv or msg_recv,
+    }
+    totals["outgoing"] = totals["sent"]
+    totals["incoming"] = totals["received"]
+    return sessions, messages, totals
+
+def _wa_sync():
+    # Sessions zaroori, stats/messages best-effort (na mile to warning).
+    warnings = []
+    payload = _wirebase_call(_wirebase_path(
+        "NISHA_WIREBASE_SESSIONS_PATH", "/api/whatsapp/sessions"))
+    sessions = [_wa_norm_session(s) for s in _wa_list(
+        payload, "sessions", "accounts", "numbers", "items", "results")]
+    stats = {}
+    try:
+        sp = _wirebase_call(_wirebase_path(
+            "NISHA_WIREBASE_STATS_PATH", "/api/whatsapp/stats"))
+        stats = sp if isinstance(sp, dict) else {}
+    except RuntimeError as e:
+        warnings.append("stats: " + str(e)[:160])
+    messages = []
+    try:
+        mp = _wirebase_call(_wirebase_path(
+            "NISHA_WIREBASE_MESSAGES_PATH", "/api/whatsapp/messages"),
+            params={"limit": 200})
+        messages = [x for x in (_wa_norm_message(m) for m in _wa_list(
+            mp, "messages", "items", "results", "logs")) if x]
+    except RuntimeError as e:
+        warnings.append("messages: " + str(e)[:160])
+    conn = db(); _wa_tables(conn)
+    keep = []
+    for s in sessions:
+        keep.append(s["session_id"])
+        conn.execute(
+            "INSERT INTO wa_sessions(session_id,name,phone_last4,status,"
+            "connected,sent_count,received_count,last_seen,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) "
+            "ON CONFLICT(session_id) DO UPDATE SET name=excluded.name,"
+            "phone_last4=excluded.phone_last4,status=excluded.status,"
+            "connected=excluded.connected,sent_count=excluded.sent_count,"
+            "received_count=excluded.received_count,"
+            "last_seen=excluded.last_seen,updated_at=CURRENT_TIMESTAMP",
+            (s["session_id"], s["name"], s["phone_last4"], s["status"],
+             s["connected"], s["sent_count"], s["received_count"],
+             s["last_seen"]))
+    if keep:
+        conn.execute("DELETE FROM wa_sessions WHERE session_id NOT IN (%s)"
+                     % ",".join("?" * len(keep)), keep)
+    else:
+        conn.execute("DELETE FROM wa_sessions")
+    for m in messages:
+        conn.execute(
+            "INSERT OR IGNORE INTO wa_messages(remote_id,session_id,"
+            "direction,peer_last4,body,status,msg_at) VALUES(?,?,?,?,?,?,?)",
+            (m["remote_id"], m["session_id"], m["direction"],
+             m["peer_last4"], m["body"], m["status"], m["msg_at"]))
+    _set_setting(conn, "wirebase_last_sync",
+                 time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()))
+    conn.commit()
+    out_sessions, out_messages, totals = _wa_cached(conn)
+    conn.close()
+    # Stats API ne kul count diya ho to wahi sach maano.
+    st_sent = _wa_int(_wa_first(stats, "sent", "sent_count", "total_sent",
+                                "outgoing", default=0))
+    st_recv = _wa_int(_wa_first(stats, "received", "received_count",
+                                "total_received", "incoming", default=0))
+    if st_sent:
+        totals["sent"] = totals["outgoing"] = st_sent
+    if st_recv:
+        totals["received"] = totals["incoming"] = st_recv
+    return out_sessions, out_messages, totals, warnings
+
+@nisha_backend_bp.route("/whatsapp-tracking")
+@login_required
+def whatsapp_tracking_page():
+    me = _current_user()
+    if not me or me["role"] != "admin":
+        return "Ye screen sirf admin ke liye hai.", 403
+    return render_template("whatsapp_tracking.html")
+
+@nisha_backend_bp.route("/api/backend/whatsapp/overview")
+@admin_required
+def whatsapp_overview():
+    init_db()
+    warnings = []
+    if _wirebase_configured() and request.args.get("cached") != "1":
+        try:
+            sessions, messages, totals, warnings = _wa_sync()
+            return jsonify({"ok": True, "wirebase_configured": True,
+                            "sessions": sessions, "messages": messages,
+                            "totals": totals, "warnings": warnings,
+                            "last_sync": _setting("wirebase_last_sync", "")})
+        except RuntimeError as e:
+            warnings.append(str(e))
+    conn = db()
+    sessions, messages, totals = _wa_cached(conn)
+    conn.close()
+    return jsonify({"ok": True, "wirebase_configured": _wirebase_configured(), "wirebase_base": _wirebase_base(),
+                    "sessions": sessions, "messages": messages,
+                    "totals": totals, "warnings": warnings,
+                    "last_sync": _setting("wirebase_last_sync", ""),
+                    "note": "" if _wirebase_configured() else
+                    "Live base laga hai, sirf NISHA_WIREBASE_KEY server "
+                    ".env mein bharne par live status aayega."})
+
+@nisha_backend_bp.route("/api/backend/whatsapp/sync", methods=["POST"])
+@admin_required
+def whatsapp_sync():
+    init_db()
+    try:
+        sessions, messages, totals, warnings = _wa_sync()
+    except RuntimeError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+    log("whatsapp_sync", f"{len(sessions)} session, {totals['connected']} connected")
+    return jsonify({"ok": True, "wirebase_configured": True,
+                    "sessions": sessions, "messages": messages,
+                    "totals": totals, "warnings": warnings,
+                    "last_sync": _setting("wirebase_last_sync", "")})
+
+@nisha_backend_bp.route("/api/backend/whatsapp/qr", methods=["POST"])
+@admin_required
+def whatsapp_qr():
+    init_db()
+    b = request.get_json(silent=True) or {}
+    session_id = str(b.get("session_id") or b.get("name") or "").strip()
+    path = _wirebase_path("NISHA_WIREBASE_QR_PATH", "/api/whatsapp/qr")
+    try:
+        try:
+            resp = _wirebase_call(path, "POST",
+                                  {"session_id": session_id, "name": session_id})
+        except RuntimeError as e:
+            if "HTTP 404" in str(e) or "HTTP 405" in str(e):
+                resp = _wirebase_call(path, "GET",
+                                      params={"session_id": session_id})
+            else:
+                raise
+    except RuntimeError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+    qr = str(_wa_first(resp, "qr", "qr_code", "qrCode", "qrcode", "image",
+                       "qr_image", "qrImage", default=""))
+    status = str(_wa_first(resp, "status", "state", default=""))
+    if not qr:
+        return jsonify({"ok": False,
+                        "error": "Wirebase se QR nahi aaya"
+                                 + (f" (status: {status})" if status else "")
+                                 + ". Number pehle se connected ho sakta hai."}), 400
+    log("whatsapp_qr", session_id or "default")
+    return jsonify({"ok": True, "session_id": session_id, "qr": qr,
+                    "status": status,
+                    "note": "Phone WhatsApp > Linked devices > Link a device "
+                            "se ye QR scan karo."})
+
+@nisha_backend_bp.route("/api/backend/whatsapp/messages")
+@admin_required
+def whatsapp_messages():
+    init_db(); conn = db(); _wa_tables(conn)
+    q = ("SELECT session_id,direction,peer_last4,body,status,msg_at "
+         "FROM wa_messages WHERE 1=1")
+    args = []
+    direction = (request.args.get("direction") or "").strip().lower()
+    if direction in ("incoming", "outgoing"):
+        q += " AND direction=?"; args.append(direction)
+    if request.args.get("session_id"):
+        q += " AND session_id=?"; args.append(request.args["session_id"])
+    q += " ORDER BY id DESC LIMIT 200"
+    rows = [dict(r) for r in conn.execute(q, args).fetchall()]
+    conn.close()
+    return jsonify({"ok": True, "data": rows,
+                    "incoming": sum(1 for r in rows if r["direction"] == "incoming"),
+                    "outgoing": sum(1 for r in rows if r["direction"] == "outgoing")})

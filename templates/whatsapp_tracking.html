@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp Tracking</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;background:#FAF9F6;color:#2D3142}
+h2{font-family:Georgia,serif}
+input,select,button{padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px}
+button{background:#EF8354;color:#fff;border:0;font-weight:700;cursor:pointer}
+button.alt{background:#2D3142}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.card{background:#fff;padding:14px;border-radius:14px;margin:10px 0}
+.num{font-size:32px;font-family:Georgia,serif}
+.ok{color:#1a7f37;font-weight:700}.bad{color:#b42318;font-weight:700}
+.warn{background:#fff3cd;padding:12px;border-radius:10px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px}
+td,th{padding:10px;text-align:left;border-bottom:1px solid #eee}
+img.qr{max-width:280px;width:100%;background:#fff;padding:10px;border-radius:14px}
+small{color:#666}
+</style></head><body>
+<h2>WhatsApp Tracking</h2>
+<p>Team ke WhatsApp number: kaun connected hai, kitne message aaye/gaye.
+<b>Yahan se message bheja nahi jata</b> — ye sirf tracking hai.
+Number sirf last-4 dikhta hai.</p>
+<div id="warn"></div>
+<div class="grid">
+  <div class="card"><div class="num" id="tConn">–</div>Connected number</div>
+  <div class="card"><div class="num" id="tTotal">–</div>Kul number</div>
+  <div class="card"><div class="num" id="tSent">–</div>Sent (gaye)</div>
+  <div class="card"><div class="num" id="tRecv">–</div>Received (aaye)</div>
+</div>
+<button onclick="load()">Refresh / Sync</button>
+<p><small id="syncInfo"></small></p>
+<div class="card">
+  <h3>QR se number connect karo</h3>
+  <input id="sess" placeholder="Naam / session (jaise Pooja)" style="width:100%;box-sizing:border-box">
+  <button class="alt" onclick="qr()">QR laao</button>
+  <div id="qrBox"></div>
+</div>
+<h3>Number status</h3>
+<div id="sessions"></div>
+<h3>Message tracking</h3>
+<select id="dir" onchange="loadMsgs()">
+  <option value="">Aaye + Gaye dono</option>
+  <option value="incoming">Sirf aaye (incoming)</option>
+  <option value="outgoing">Sirf gaye (outgoing)</option>
+</select>
+<div id="msgs"></div>
+<div id="msg"></div>
+<script>
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function load(){
+  msg.textContent='Sync ho raha hai…';
+  let j=await (await fetch('/api/backend/whatsapp/overview')).json();
+  if(!j.ok){msg.textContent='Error: '+j.error;return;}
+  msg.textContent='';
+  warn.innerHTML=j.wirebase_configured?''
+    :'<p class="warn"><b>Wirebase abhi connect nahi hai.</b> '+esc(j.note||'')+'</p>';
+  if(j.warnings&&j.warnings.length)
+    warn.innerHTML+='<p class="warn">'+j.warnings.map(esc).join('<br>')+'</p>';
+  let t=j.totals||{};
+  tConn.textContent=t.connected||0; tTotal.textContent=t.total_sessions||0;
+  tSent.textContent=t.sent||0; tRecv.textContent=t.received||0;
+  syncInfo.textContent=j.last_sync?('Last sync: '+j.last_sync):'Abhi sync nahi hua.';
+  sessions.innerHTML='<table><tr><th>Naam</th><th>Number</th><th>Status</th>'+
+    '<th>Sent</th><th>Received</th></tr>'+
+    (j.sessions||[]).map(function(s){
+      return '<tr><td>'+esc(s.name)+'</td><td>'+(s.phone_last4?'…'+esc(s.phone_last4):'—')+
+      '</td><td class="'+(s.connected?'ok':'bad')+'">'+
+      (s.connected?'Connected':'Not connected')+' <small>('+esc(s.status)+')</small></td>'+
+      '<td>'+(s.sent_count||0)+'</td><td>'+(s.received_count||0)+'</td></tr>';
+    }).join('')+'</table>';
+  renderMsgs(j.messages||[]);
+}
+function renderMsgs(rows){
+  msgs.innerHTML=rows.length?rows.map(function(m){
+    return '<div class="card"><b>'+(m.direction==='outgoing'?'Gaya':'Aaya')+
+      '</b> '+(m.peer_last4?'…'+esc(m.peer_last4):'')+
+      ' <small>'+esc(m.session_id||'')+' '+esc(m.msg_at||'')+'</small><br>'+
+      esc(m.body||'')+'</div>';
+  }).join(''):'<p>Abhi koi message record nahi hai.</p>';
+}
+async function loadMsgs(){
+  let j=await (await fetch('/api/backend/whatsapp/messages?direction='+
+    encodeURIComponent(dir.value))).json();
+  if(j.ok)renderMsgs(j.data||[]);
+}
+async function qr(){
+  qrBox.innerHTML='QR aa raha hai…';
+  let j=await (await fetch('/api/backend/whatsapp/qr',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({session_id:sess.value})})).json();
+  if(!j.ok){qrBox.innerHTML='<p class="bad">'+esc(j.error)+'</p>';return;}
+  let img=(j.qr.indexOf('data:image')===0||j.qr.indexOf('http')===0)
+    ?'<img class="qr" alt="WhatsApp QR" src="'+esc(j.qr)+'">'
+    :'<p><small>'+esc(j.qr)+'</small></p>';
+  qrBox.innerHTML=img+'<p>'+esc(j.note||'')+'</p>'+
+    '<button onclick="load()">Scan ho gaya — status dekho</button>';
+}
+load();
+</script></body></html>

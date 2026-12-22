@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Love, in mathematics</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    height:100vh; height:100dvh; overflow:hidden;
+    display:flex; flex-direction:column; align-items:center;
+    background:radial-gradient(circle at 50% 45%, #3a1650, #160b2e 55%, #080516);
+    color:#ffe6ee; font-family:Georgia, serif; text-align:center;
+  }
+  h1 { font-weight:400; font-style:italic; font-size:clamp(22px,5vw,36px); margin-top:18px; }
+  .eq { font-size:clamp(12px,3.4vw,20px); margin-top:8px; padding:0 10px; opacity:.85; }
+  canvas { flex:1; width:100%; min-height:0; cursor:grab; touch-action:none; }
+  nav { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; padding:0 10px 22px; }
+  button {
+    font:16px Georgia, serif; color:#ffe6ee; background:transparent;
+    border:1px solid #ff5c8a; border-radius:30px; padding:9px 20px; cursor:pointer;
+  }
+  button:hover { background:#ff5c8a33; }
+  button.on { background:#ff3d73; color:#fff; }
+</style>
+</head>
+<body>
+  <h1>You are my favourite equation</h1>
+  <p class="eq">(x² + 9/4 y² + z² − 1)³ − x²z³ − 9/80 y²z³ = 0</p>
+  <canvas id="c"></canvas>
+  <nav>
+    <button data-mode="lines" class="on">Lines</button>
+    <button data-mode="solid">Solid</button>
+    <button data-mode="dots">Stardust</button>
+    <button id="pause">Pause</button>
+  </nav>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const ROWS = 56, COLS = 80;   // mesh detail
+
+// The equation
+function F(x, y, z) {
+  const q = x*x + 2.25*y*y + z*z - 1;
+  return q*q*q - x*x*z*z*z - (9/80)*y*y*z*z*z;
+}
+
+// Walk outward from the centre until F = 0 (bisection)
+function surfacePoint(theta, phi) {
+  const dx = Math.sin(theta) * Math.cos(phi);
+  const dy = Math.sin(theta) * Math.sin(phi);
+  const dz = Math.cos(theta);
+  let lo = 0, hi = 2;
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2;
+    if (F(m*dx, m*dy, m*dz) < 0) lo = m; else hi = m;
+  }
+  return { x: lo*dx, y: lo*dy, z: lo*dz };
+}
+
+// Surface normal = gradient of F
+function normal(x, y, z) {
+  const q = x*x + 2.25*y*y + z*z - 1;
+  const nx = 6*x*q*q - 2*x*z*z*z;
+  const ny = 13.5*y*q*q - 0.225*y*z*z*z;
+  const nz = 6*z*q*q - 3*x*x*z*z - 0.3375*y*y*z*z;
+  const len = Math.hypot(nx, ny, nz) || 1;
+  return { x: nx/len, y: ny/len, z: nz/len };
+}
+
+// Build the heart once
+const grid = [];
+for (let i = 0; i <= ROWS; i++) {
+  grid.push([]);
+  for (let j = 0; j < COLS; j++) {
+    grid[i].push(surfacePoint(Math.PI*i/ROWS, 2*Math.PI*j/COLS));
+  }
+}
+const faces = [];
+for (let i = 0; i < ROWS; i++) {
+  for (let j = 0; j < COLS; j++) {
+    const k = (j + 1) % COLS;
+    const v = [grid[i][j], grid[i][k], grid[i+1][k], grid[i+1][j]];
+    const avg = a => v.reduce((s, p) => s + p[a], 0) / 4;
+    faces.push({ v, n: normal(avg('x'), avg('y'), avg('z')) });
+  }
+}
+
+const stars = Array.from({length: 120}, () => ({
+  x: Math.random(), y: Math.random(), r: Math.random()*1.4, p: Math.random()*6
+}));
+
+let W, H, mode = 'lines';
+let angle = 0, time = 0, last = 0;
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let dragX = null;
+
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = W*d; canvas.height = H*d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+
+// Rotate around the vertical axis, then apply perspective
+function project(p, scale) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const X = p.x*c - p.y*s;
+  const depth = p.x*s + p.y*c;
+  const k = 5 / (5 + depth);
+  return { x: W/2 + X*scale*k, y: H/2 - (p.z - 0.1)*scale*k, depth };
+}
+
+function drawLines(scale) {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineWidth = 1;
+  const path = (pts, color) => {
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const q = project(p, scale);
+      i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
+    });
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  for (let i = 2; i < ROWS; i += 2)
+    path([...grid[i], grid[i][0]], `hsla(${335 + 25*Math.sin(i/8 + time)},100%,62%,.6)`);
+  for (let j = 0; j < COLS; j += 4)
+    path(grid.map(row => row[j]), 'rgba(255,150,190,.4)');
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawSolid(scale) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const list = faces.map(f => {
+    const pts = f.v.map(p => project(p, scale));
+    return { f, pts, depth: pts.reduce((a, p) => a + p.depth, 0) };
+  }).sort((a, b) => b.depth - a.depth);   // far faces first
+
+  for (const { f, pts } of list) {
+    const nx = f.n.x*c - f.n.y*s;
+    const ny = f.n.x*s + f.n.y*c;
+    const light = Math.max(0, -0.4*nx - 0.8*ny + 0.45*f.n.z);
+    const shine = Math.pow(light, 18);
+    const color = `hsl(345,90%,${14 + 42*light + 32*shine}%)`;
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.closePath();
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawDots(scale) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 1; i < ROWS; i++) {
+    for (let j = 0; j < COLS; j += 2) {
+      const p = project(grid[i][(j + i) % COLS], scale);
+      const tw = 0.5 + 0.5*Math.sin(time*3 + i*7 + j*13);
+      ctx.fillStyle = `hsla(${340 + 30*tw},100%,70%,${0.3 + 0.6*tw})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 0.7 + 1.6*tw, 0, 7);
+      ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (!paused) {
+    time += dt;
+    if (dragX === null) angle += dt * 0.8;
+  }
+  ctx.clearRect(0, 0, W, H);
+
+  for (const st of stars) {
+    ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.25*Math.sin(time*2 + st.p)})`;
+    ctx.fillRect(st.x*W, st.y*H, st.r, st.r);
+  }
+
+  // Double-thump heartbeat
+  const t = time % 1.2;
+  const beat = 1 + 0.07*Math.exp(-(((t - 0.15)/0.07)**2))
+                 + 0.05*Math.exp(-(((t - 0.42)/0.07)**2));
+  const scale = Math.min(W, H) * 0.35 * beat;
+
+  if (mode === 'lines') drawLines(scale);
+  else if (mode === 'solid') drawSolid(scale);
+  else drawDots(scale);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Buttons
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
+});
+const pauseBtn = document.getElementById('pause');
+pauseBtn.textContent = paused ? 'Play' : 'Pause';
+pauseBtn.onclick = () => {
+  paused = !paused;
+  pauseBtn.textContent = paused ? 'Play' : 'Pause';
+};
+
+// Drag to spin it yourself
+canvas.onpointerdown = e => { dragX = e.clientX; canvas.setPointerCapture(e.pointerId); };
+canvas.onpointermove = e => {
+  if (dragX === null) return;
+  angle += (e.clientX - dragX) * 0.01;
+  dragX = e.clientX;
+};
+canvas.onpointerup = canvas.onpointercancel = () => dragX = null;
+</script>
+</body>
+</html>

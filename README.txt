@@ -1,27 +1,40 @@
-NISHA HOMES - CLONE CRM v9 (21 Dec 2026)
-=========================================
-v8 ke saare features + Watchdog API sync.
-Bhuvanesh ne read-only API ka base URL diya:
-https://crm.nishahomes.com/api/public/v1/data
+NISHA HOMES - CLONE CRM v12 FINAL (22 Dec 2026)
+================================================
+v11 ke saare features + LIVE Wirebase base.
+Bhuvanesh ne 22 Dec ko actual base URL diya:
+  https://wirebaseapi.sanjivanitechno.info/
+Ye base code mein DEFAULT laga hai. .env mein
+NISHA_WIREBASE_BASE bharoge to woh chalega (override),
+khali chhoda to live default chalega.
 
-v9 MEIN NAYA KYA HAI
---------------------
-1. Main CRM se leads aur inventory sync hoga.
-   Ye sirf PADHTA hai - main CRM mein kuch nahi likhta.
-2. Duplicate apne aap rukega: wahi lead dobara sync
-   karne par nayi copy nahi banegi, purani update hogi.
-3. Number masked aata hai, isliye synced lead par
-   Call/WhatsApp nahi khulega - saaf message aayega
-   "number masked hai". Ye jhooth nahi, sach hai.
-4. Data par date ka label lagega: data kab ka hai,
-   health aur sync status mein dikhega.
+v12 MEIN KYA HAI
+----------------
+1. WhatsApp Tracking screen: /whatsapp-tracking
+   Sirf admin. Upar 4 count: Connected number, Kul
+   number, Sent (gaye), Received (aaye).
+2. Number status table: naam, number ke last-4,
+   Connected / Not connected, har number ke sent/received.
+3. QR connect: naam/session likho, "QR laao" dabao,
+   phone WhatsApp > Linked devices se scan karo,
+   phir status refresh karo.
+4. Message tracking: incoming/outgoing filter.
+   Poora number kahin nahi dikhta, sirf last-4.
+5. SAFETY: WhatsApp message BHEJNE ka button/route
+   hi nahi hai. Ye sirf tracking hai.
+6. Publish Queue + AI Calls (v10) aur Watchdog sync
+   (v9) waise hi chalte hain.
+7. Health mein version 12 + wirebase_configured
+   true/false + wirebase_base (live URL). Secret
+   kahin dikhta nahi.
 
 APPLY (purana tareeka, data safe)
 --------------------------------
-1. Server ki .env file mein ye 2 line jodo:
-   NISHA_WATCHDOG_KEY=<key yahan bharo>
-   NISHA_WATCHDOG_URL=https://crm.nishahomes.com/api/public/v1/data
-   Key group/chat mein kabhi mat bhejo.
+1. Server ki .env file mein SIRF secret jodo:
+   NISHA_WIREBASE_KEY=<secret yahan bharo>
+   Base bharne ki zaroorat nahi - live default hai.
+   Secret group/chat mein kabhi mat bhejo.
+   (Galti se placeholder your-domain.com bhar diya to
+   system saaf mana kar dega, galat jagah call nahi jayegi.)
 2. Phir chalao:
         docker compose up -d --build
 Database project ke bahar hai, purana data delete nahi hoga.
@@ -29,17 +42,23 @@ Database project ke bahar hai, purana data delete nahi hoga.
 CHECK
 -----
         curl http://localhost:7899/api/backend/health
-"version": 9 aur "watchdog_configured": true aana chahiye.
-Phir CRM mein admin login karke sync chalao:
-        POST /api/backend/sync/watchdog
-Jawab mein added/updated/duplicates ki ginti aayegi.
-Status dekhne ke liye: GET /api/backend/sync/status
+"version": 12, "wirebase_configured": true aur
+"wirebase_base": "https://wirebaseapi.sanjivanitechno.info"
+aana chahiye.
+Phir admin login karke /whatsapp-tracking kholo,
+Refresh dabakar status/count dekho.
 
-SACH - JO ABHI NAHI HOGA
-------------------------
-- Synced lead ka poora number nahi aayega (masked hai),
-  isliye Call/WhatsApp us par nahi khulega.
-- Log/status wapas main CRM mein likhna abhi nahi hoga;
-  uske liye write API chahiye, woh alag se aayegi.
-- Facebook/Instagram connect Meta restriction par atka
-  reh sakta hai.
+SACH - JO ABHI CONFIRM NAHI
+---------------------------
+- Live base URL khul raha hai, par secret abhi server
+  par bharna baaki hai, isliye asal API data par live
+  test secret ke baad hoga. Mock (nakli API) test pass hai.
+- Endpoint path default rakhe hain:
+    GET  /api/whatsapp/sessions
+    POST /api/whatsapp/qr
+    GET  /api/whatsapp/messages
+    GET  /api/whatsapp/stats
+  Asal path alag ho to .env mein
+  NISHA_WIREBASE_SESSIONS_PATH / _QR_PATH /
+  _MESSAGES_PATH / _STATS_PATH badal do, code nahi.
+- Facebook/Instagram isme nahi hai.

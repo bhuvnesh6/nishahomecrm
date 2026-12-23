@@ -1,4 +1,7 @@
-# Nisha Homes Backend Pack v7 - Docker Compose
+# Nisha Homes Backend Pack v13 - Docker Compose
+# v13: alag 'worker' service NAHI hai. Gunicorn workers isi
+# nisha-homes-backend container ke andar chalte hain.
+# Start: docker compose up -d --build
 # v7 FIX (19 Dec coding check): v6 mein environment ke neeche
 # GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-} jaisi lines thi.
 # Docker mein environment, env_file se UPAR hota hai - agar
@@ -21,3 +24,9 @@ services:
       PORT: "7899"
     volumes:
       - ../nisha-homes-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7899/api/backend/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

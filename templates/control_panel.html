@@ -165,6 +165,7 @@ function secDashboard(){
  var c=state.counts;
  return head('Nisha Homes · Command Centre','Dashboard','Test environment · figures is pack ke database se live hain')
  +'<div class="pills">'+['Today','This Month','Last Month','3 Months','Lifetime'].map(function(p,i){return '<button class="pill'+(i===4?' active':'')+'" data-act="dash-filter">'+p+'</button>'}).join('')+'</div>'
+ +'<div class="coral-card"><b style="font-size:22px">🔄 SYNCHRONIZE</b><br>Main CRM se Leads + Inventory yahan lao<br><span id="syncStatus">Ek button dabao, data aa jayega</span><br><br><button class="btn navy" data-act="synchronize" style="font-size:18px;padding:14px 28px">🔄 Synchronize Karo</button></div>'
  +'<div class="statgrid"><div class="stat"><small>TOTAL LEADS</small><b>'+(c.leads||0)+'</b></div>'
  +'<div class="stat"><small>UNASSIGNED</small><b class="pink">'+(c.unassigned||0)+'</b></div>'
  +'<div class="stat"><small>POOJA</small><b>'+(c.pooja||0)+'</b></div>'
@@ -194,7 +195,7 @@ function secOwner(){
  return head('Nisha Homes · Owner Leads','Owner Leads','Owner property yahan aayegi · abhi inventory se judi list dikh rahi hai')
  +'<div class="pills"><button class="btn" data-act="import-sheet">Import from Google Sheet</button>'
  +'<button class="btn coral" data-act="import-owners">Import Owners</button>'
- +'<button class="btn" data-act="sync-now">Sync now</button></div>'
+ +'<button class="btn coral" data-act="synchronize">🔄 Synchronize</button></div>'
  +'<div class="card"><h3>Google Sheet</h3><p>Live sheet connection Bhuvanesh ke live jodne ke baad chalega. Abhi button dabane par saaf message aayega, jhootha “ho gaya” nahi.</p></div>'
  +secInventoryList();
 }
@@ -588,8 +589,31 @@ document.addEventListener('click',function(e){
  }
  else if(act==='select-mode')toast('Select mode: card ke ⋮ menu se Assign / Delete karo.');
  else if(act==='dash-filter')toast('Test pack mein Lifetime figure dikh raha hai.');
- else if(act==='import-sheet'||act==='import-owners'||act==='sync-now')
+ else if(act==='import-sheet'||act==='import-owners')
    infoSheet('Import','Google Sheet live connection Bhuvanesh ke jodne ke baad chalega. Abhi jhootha import nahi dikhayenge.');
+ else if(act==='synchronize'){
+   if(b.disabled)return; b.disabled=true; var oldTxt=b.textContent; b.textContent='⏳ Synchronize ho raha hai… ruko';
+   var st=document.getElementById('syncStatus'); if(st)st.textContent='Main CRM se data aa raha hai, page band mat karo…';
+   api('/api/backend/sync/watchdog',{method:'POST',body:JSON.stringify({datasets:['leads','inventory']})})
+   .then(function(r){
+     b.disabled=false; b.textContent=oldTxt;
+     if(r.body&&r.body.ok){
+       var L=(r.body.sync&&r.body.sync.leads)||{}, I=(r.body.sync&&r.body.sync.inventory)||{};
+       var msg='Synchronize ho gaya ✓ Leads: '+(L.fetched||0)+' aaye ('+(L.added||0)+' naye, '+(L.updated||0)+' update) · Inventory: '+(I.fetched||0)+' aaye ('+(I.added||0)+' naye, '+(I.updated||0)+' update)';
+       if(st)st.textContent=msg;
+       infoSheet('🔄 Synchronize Ho Gaya',msg+'<br><br>Number masked aata hai, isliye synced lead par Call/WhatsApp nahi khulega. Dashboard par naya count dikhega.');
+       refresh();
+     }else{
+       var err=(r.body&&r.body.error)||('Server jawab nahi de raha (HTTP '+r.status+')');
+       if(st)st.textContent='Synchronize nahi hua: '+err;
+       infoSheet('Synchronize Nahi Hua','<b>Wajah:</b> '+esc(err)+'<br><br>Check karo: server .env mein NISHA_WATCHDOG_KEY bhari hai ya nahi. Key group/chat mein mat bhejo, sirf server par bharo. Phir dobara Synchronize dabao.');
+     }
+   }).catch(function(e){
+     b.disabled=false; b.textContent=oldTxt;
+     if(st)st.textContent='Synchronize nahi hua: network/server band hai';
+     infoSheet('Synchronize Nahi Hua','Server se jawab nahi aaya. Internet/server check karke dobara dabao.');
+   });
+ }
  else if(act==='add-member')infoSheet('Add Team Member','Naya member admin setup se banta hai. Plain password kabhi nahi dikhega — reset par temporary password ek baar banta hai.');
  else if(act==='member-menu')infoSheet(b.dataset.name,'<button class="menuitem" data-act="soon">View Details</button>'
    +'<button class="menuitem" data-act="soon">Reset Password</button>'

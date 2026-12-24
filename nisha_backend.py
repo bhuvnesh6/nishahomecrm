@@ -278,7 +278,7 @@ def dialer_test():
 def health():
     init_db()
     cfg = _social_config()
-    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 13,
+    return jsonify({"ok": True, "pack": "nisha-homes-backend-pack", "version": 14,
                     "database": "ready", "database_outside_project": True,
                     "port": 7899, "setup_done": not _no_users(), "watchdog_configured": bool(os.environ.get("NISHA_WATCHDOG_KEY")), "publish_configured": bool(os.environ.get("NISHA_PUBLISH_KEY") or os.environ.get("NISHA_WATCHDOG_KEY")), "wirebase_configured": _wirebase_configured(), "wirebase_base": _wirebase_base(), "data_label": _setting("data_label",""),
                     "worker": {"mode": "gunicorn-inside-backend", "separate_worker_service": False, "start_command": "docker compose up -d --build"},

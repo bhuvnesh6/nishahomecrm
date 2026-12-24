@@ -1,6 +1,27 @@
-NISHA HOMES - CLONE CRM v13 (23 Dec 2026)
+NISHA HOMES - CLONE CRM v14 (24 Dec 2026)
 ==========================================
-v12 ke saare features + worker confusion ka fix.
+v13 + SYNCHRONIZE button (Bhuvanesh ki maang).
+
+SYNCHRONIZE - SHAAM KO YE KARNA HAI
+-----------------------------------
+1. Purani .env aur data folder waise hi rakho, delete mat karo.
+   .env mein NISHA_WATCHDOG_KEY bhari honi chahiye (sirf server par,
+   group/chat mein kabhi mat bhejo).
+2. Project folder se chalao:
+        docker compose up -d --build
+3. Health check: "version": 14 aana chahiye
+        curl http://localhost:7899/api/backend/health
+4. Clone CRM kholo, admin login karo.
+   Dashboard par sabse upar bada 🔄 SYNCHRONIZE card hai.
+   "Synchronize Karo" button dabao, ruko, page band mat karo.
+5. Ho jaye to screen par count aayega:
+   Leads kitne aaye (naye/update), Inventory kitni aayi.
+   Wahi count ka screenshot bhej do.
+6. Na ho to screen par wajah likhi aayegi, wahi screenshot bhejo.
+   Secret/key screenshot mein mat dikhao.
+
+SACH NOTE: Sync se number masked aata hai, synced lead par
+Call/WhatsApp nahi khulega. Poora number alag export se aayega.
 
 WORKER - SAHI BAAT
 ------------------

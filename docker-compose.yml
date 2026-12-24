@@ -1,4 +1,4 @@
-# Nisha Homes Backend Pack v13 - Docker Compose
+# Nisha Homes Backend Pack v14 - Docker Compose
 # v13: alag 'worker' service NAHI hai. Gunicorn workers isi
 # nisha-homes-backend container ke andar chalte hain.
 # Start: docker compose up -d --build
